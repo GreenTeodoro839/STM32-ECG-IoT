@@ -1,0 +1,67 @@
+# ------------------------------------------------
+# STM32 project - build outputs and tool artifacts
+# ------------------------------------------------
+
+# Generic build output directories
+build/
+Build/
+output/
+out/
+Binaries/
+Objects/
+Listings/
+Debug/
+Release/
+DebugConfig/
+*.o
+*.d
+*.su
+*.elf
+*.axf
+*.hex
+*.bin
+*.map
+*.lst
+*.list
+*.sym
+*.crf
+*.dep
+
+# STM32CubeIDE
+.settings/
+.mxproject
+*.launch
+*.ioc.bak
+
+# Keil MDK-ARM
+*.uvguix.*
+*.uvoptx
+*.scvd
+*.bak
+*.build_log.htm
+*.lnp
+JLinkLog.txt
+JLinkSettings.ini
+RTE/
+EventRecorderStub.scvd
+
+# IAR EWARM
+*.eww
+*.ewp.bak
+*.dep
+
+# STM32CubeProgrammer / ST-LINK
+*.stldr
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+*~
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
