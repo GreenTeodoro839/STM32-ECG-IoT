@@ -16,14 +16,12 @@ void App_LCD_Init(void);
 void App_LCD_DrawAxes(void);
 
 /**
- * @brief  把循环缓冲里的一整段采样画到坐标系里（滚动显示）
- * @param  vbuf   采样缓冲（12 bit 右对齐，0 ~ 4095），DMA 循环模式
- * @param  total  缓冲总长度
- * @param  start  最老一个采样在缓冲中的下标
- * @param  t0     这段数据的起始时刻（秒）
- * @param  color  曲线颜色
+ * @brief  实时画笔：把 newest_idx 之前还没画的采样逐个画上去（示波器扫描式）
+ * @param  newest_idx  最新已写入的采样下标（来自 App_ADC_NewestIndex()）
+ * @note   笔尖从左到右扫过 2 s（正好一整圈缓冲），到头后回到最左重新扫描；
+ *         每进入新的一列，先把上一轮扫描留在该列的旧曲线擦掉，坐标轴不受影响；
+ *         主循环里反复调用即可，笔会自动追上 DMA 的写入位置
  */
-void App_LCD_DrawWave(const uint16_t *vbuf, uint16_t total,
-                      uint16_t start, float t0, uint16_t color);
+void App_LCD_PlotLive(uint16_t newest_idx);
 
 #endif /* __APP_LCD_H */

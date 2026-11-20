@@ -109,65 +109,69 @@ void App_LCD_DrawAxes(void)
 }
 
 /**
-  * @brief  把一段循环缓冲里的采样画到坐标系里（滚动显示）
-  * @note   每一列取该列内所有采样的最小/最大值，一次开窗画一整段竖线：
-  *         既不会漏掉尖峰，也不用每个采样点都重新设置显示窗口。
-  *         重画前先把这一列上次画的线段用白色擦掉（记在 s_ymin/s_ymax 里），
-  *         这样比 LCD_Fill 整块清屏快，也不会把坐标轴和刻度抹掉。
+  * @brief  实时画笔：把 newest_idx 之前还没画的采样逐个画上去（示波器扫描式）
+  * @note   缓冲正好一圈 2 s = 一整屏，采样下标直接就是横轴位置：
+  *         笔尖从最左扫到最右，回到最左开始新的一轮。
+  *         笔进入新的一列时，先把上一轮扫描留在该列的旧曲线段擦掉
+  *         （记在 s_ymin/s_ymax 里，s_stamp 记它是哪一轮画的），
+  *         比整窗重画便宜得多，也不会把坐标轴和刻度抹掉。
+  *         每个采样和上一个点连线，笔到头换轮时不跨轮连线。
   */
-void App_LCD_DrawWave(const uint16_t *vbuf, uint16_t total,
-                      uint16_t start, float t0, uint16_t color)
+void App_LCD_PlotLive(uint16_t newest_idx)
 {
-  static int16_t s_ymin[LCD_W];   /* 每列上次画到的 y 范围，0 表示还没画过 */
-  static int16_t s_ymax[LCD_W];
+  static int16_t  s_ymin[LCD_W];    /* 该列本轮扫描画到的 y 范围 */
+  static int16_t  s_ymax[LCD_W];
+  static uint8_t  s_stamp[LCD_W];   /* 该列最近一次被画是哪一轮扫描 */
+  static uint16_t s_next;           /* 下一个要画的采样下标 */
+  static uint16_t s_sweep = 1;      /* 扫描轮次号 */
+  static int16_t  s_prev_y;         /* 上一个采样点的 y，用于连线 */
+  static uint8_t  s_have_prev = 0;
 
-  uint16_t px, px0, px1, i, ix0, ix1, k;
-  int16_t  y, ymin, ymax;
-  float    dt, dpx, a, b;
+  const uint16_t total = ADC_DATA_LENGTH;
+  const float    dt    = 1.0f / ADC_SAMPLE_HZ;   /* 采样间隔 1 ms */
+  int16_t  y, y0, ymin, ymax;
+  uint16_t px;
 
-  if (total == 0) return;
-
-  dt  = 1.0f / ADC_SAMPLE_HZ;                        /* 采样间隔 1 ms */
-  dpx = PLOT_T_MAX / (float)(PLOT_X_MAX - PLOT_OX); /* 一个像素列代表的时间 */
-
-  px0 = Plot_X(t0);
-  px1 = Plot_X(t0 + (float)total * dt);
-  if (px0 <= PLOT_OX) px0 = PLOT_OX + 1;            /* 别覆盖纵轴本身 */
-
-  for (px = px0; px < px1; px++)
+  while (s_next != newest_idx)
   {
-    a = (float)(px - PLOT_OX) * dpx - t0;           /* 相对这段数据起点的时间 [a, b) */
-    b = a + dpx;
-    if (a < 0.0f) a = 0.0f;                         /* 浮点误差别让下标变成负数 */
-    if (b < 0.0f) b = 0.0f;
-    ix0 = (uint16_t)(a / dt);
-    ix1 = (uint16_t)(b / dt);
-    if (ix0 > total - 1) ix0 = total - 1;
-    if (ix1 > total - 1) ix1 = total - 1;
+    /* ---- 采样 -> 像素 ---- */
+    y  = (int16_t)Plot_Y((float)g_adc1_data[s_next] * PLOT_V_MAX / 4095.0f);
+    px = Plot_X((float)s_next * dt);
+    if (px <= PLOT_OX) px = PLOT_OX + 1;         /* 别覆盖纵轴本身 */
 
-    ymin = 0x7FFF;
-    ymax = -1;
-    for (i = ix0; i <= ix1; i++)
+    /* ---- 进入新的一列：擦掉上一轮留在这里的旧曲线 ---- */
+    if (s_stamp[px] != (uint8_t)s_sweep)
     {
-      k = (uint16_t)((start + i) % total);          /* 循环缓冲绕回 */
-      y = (int16_t)Plot_Y((float)vbuf[k] * PLOT_V_MAX / 4095.0f);
-      if (y < ymin) ymin = y;
-      if (y > ymax) ymax = y;
-    }
-    if (ymax < 0) continue;
-
-    /* 擦掉这一列上一次的曲线（s_ymax 为 0 表示该列还没画过；绘图区 y 恒 >= PLOT_TOP） */
-    if (s_ymax[px] != 0)
-    {
-      LCD_Address_Set(px, (uint16_t)s_ymin[px], px, (uint16_t)s_ymax[px]);
-      for (y = s_ymin[px]; y <= s_ymax[px]; y++) LCD_WR_DATA(WHITE);
+      if (s_ymax[px] > 0)   /* 0 表示该列从没画过（绘图区 y 恒 >= PLOT_TOP） */
+      {
+        LCD_Address_Set(px, (uint16_t)s_ymin[px], px, (uint16_t)s_ymax[px]);
+        for (y = s_ymin[px]; y <= s_ymax[px]; y++) LCD_WR_DATA(WHITE);
+      }
+      s_stamp[px] = (uint8_t)s_sweep;
+      s_ymin[px]  = 0x7FFF;
+      s_ymax[px]  = -1;
     }
 
-    /* 画这一列的新曲线：整列一次开窗，比逐点 LCD_DrawPoint 快得多 */
+    /* ---- 和上一个采样点连线（换轮后第一个点不连） ---- */
+    y0   = s_have_prev ? s_prev_y : y;
+    ymin = (y0 < y) ? y0 : y;
+    ymax = (y0 < y) ? y   : y0;
+
     LCD_Address_Set(px, (uint16_t)ymin, px, (uint16_t)ymax);
-    for (y = ymin; y <= ymax; y++) LCD_WR_DATA(color);
+    for (y = ymin; y <= ymax; y++) LCD_WR_DATA(RED);
 
-    s_ymin[px] = ymin;
-    s_ymax[px] = ymax;
+    /* 记下本轮该列画过的范围，供下一轮擦除 */
+    if (ymin < s_ymin[px]) s_ymin[px] = ymin;
+    if (ymax > s_ymax[px]) s_ymax[px] = ymax;
+
+    s_prev_y    = y;
+    s_have_prev = 1;
+    s_next++;
+    if (s_next >= total)          /* 一屏扫完：笔回到最左，开始新一轮 */
+    {
+      s_next = 0;
+      s_sweep++;
+      s_have_prev = 0;
+    }
   }
 }

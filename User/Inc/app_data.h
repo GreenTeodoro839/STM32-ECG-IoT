@@ -10,7 +10,4 @@
 /* ADC 采样缓冲（12 bit 右对齐，0 ~ 4095），DMA 循环模式直接写入 */
 extern uint16_t g_adc1_data[ADC_DATA_LENGTH];
 
-/* 半传输/整圈传输事件：0 = 无，1 = 前半缓冲刚填满，2 = 整圈刚填满 */
-extern volatile uint8_t g_adc1_event;
-
 #endif /* __APP_DATA_H */

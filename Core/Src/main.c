@@ -29,9 +29,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "app_adc.h"
-#include "app_data.h"
 #include "app_lcd.h"
-#include "lcd.h"      /* 曲线颜色 RED 等宏 */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -74,7 +72,7 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-  uint8_t plot_started = 0;   /* 第一次半传输时缓冲后半段还是 0，等填满一整圈再开始画 */
+
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -116,19 +114,8 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    switch (App_ADC_GetEvent())
-    {
-      case 1:   /* 前半缓冲刚填满：最老的数据在下标 ADC_DATA_LENGTH/2 处，整窗重画 */
-        if (plot_started)
-          App_LCD_DrawWave(g_adc1_data, ADC_DATA_LENGTH, ADC_DATA_LENGTH / 2, 0.0f, RED);
-        break;
-      case 2:   /* 整圈刚填满：最老的数据绕回到下标 0，整窗重画 */
-        plot_started = 1;
-        App_LCD_DrawWave(g_adc1_data, ADC_DATA_LENGTH, 0, 0.0f, RED);
-        break;
-      default:
-        break;
-    }
+    /* 实时画笔：追上 DMA 最新写入位置，采样进一点屏上就画一点 */
+    App_LCD_PlotLive(App_ADC_NewestIndex());
   }
   /* USER CODE END 3 */
 }

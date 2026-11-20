@@ -5,20 +5,6 @@
 #include "tim.h"
 #include <string.h>
 
-/* 前半缓冲刚填满：最老的数据在后半缓冲开头 */
-void HAL_ADC_ConvHalfCpltCallback(ADC_HandleTypeDef *hadc)
-{
-  if (hadc->Instance == ADC1)
-    g_adc1_event = 1;
-}
-
-/* 整圈刚填满：最老的数据绕回到缓冲开头 */
-void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc)
-{
-  if (hadc->Instance == ADC1)
-    g_adc1_event = 2;
-}
-
 void App_ADC_Start(void)
 {
   memset(g_adc1_data, 0, sizeof(g_adc1_data));
@@ -28,9 +14,23 @@ void App_ADC_Start(void)
   HAL_TIM_Base_Start(&htim3);
 }
 
-uint8_t App_ADC_GetEvent(void)
+uint16_t App_ADC_NewestIndex(void)
 {
-  uint8_t ev = g_adc1_event;
-  g_adc1_event = 0;
-  return ev;
+  static uint8_t primed = 0;    /* 应对上电后第一个采样还没进缓冲的情况 */
+  int32_t written;
+
+  if (hadc1.DMA_Handle == NULL) return 0;
+
+  /* NDTR 从 2000 递减，反推出已写入的个数（循环模式下对一圈取模） */
+  written = (int32_t)ADC_DATA_LENGTH -
+            (int32_t)__HAL_DMA_GET_COUNTER(hadc1.DMA_Handle);
+
+  if (written <= 0)
+  {
+    if (!primed) return 0;       /* 第一个采样还没来，画笔原地等待 */
+    written += ADC_DATA_LENGTH; /* 刚绕回：上一圈 2000 个都已写入 */
+  }
+  primed = 1;
+
+  return (uint16_t)(written - 1);
 }
