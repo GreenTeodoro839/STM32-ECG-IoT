@@ -28,7 +28,10 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "app_adc.h"
+#include "app_data.h"
+#include "app_lcd.h"
+#include "lcd.h"      /* 曲线颜色 RED 等宏 */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -71,7 +74,7 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-
+  uint8_t plot_started = 0;   /* 第一次半传输时缓冲后半段还是 0，等填满一整圈再开始画 */
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -100,7 +103,10 @@ int main(void)
   MX_DAC_Init();
   MX_TIM6_Init();
   /* USER CODE BEGIN 2 */
+  App_LCD_Init();               /* 延时库 + LCD 复位序列 + 清屏为白底 */
+  App_LCD_DrawAxes();           /* 白底上画黑坐标轴：t/s、U/V */
 
+  App_ADC_Start();              /* ADC1 + DMA 循环采样，TIM3 TRGO 1 kHz 触发 */
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -110,6 +116,19 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    switch (App_ADC_GetEvent())
+    {
+      case 1:   /* 前半缓冲刚填满：最老的数据在下标 ADC_DATA_LENGTH/2 处，整窗重画 */
+        if (plot_started)
+          App_LCD_DrawWave(g_adc1_data, ADC_DATA_LENGTH, ADC_DATA_LENGTH / 2, 0.0f, RED);
+        break;
+      case 2:   /* 整圈刚填满：最老的数据绕回到下标 0，整窗重画 */
+        plot_started = 1;
+        App_LCD_DrawWave(g_adc1_data, ADC_DATA_LENGTH, 0, 0.0f, RED);
+        break;
+      default:
+        break;
+    }
   }
   /* USER CODE END 3 */
 }
