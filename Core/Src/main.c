@@ -31,6 +31,7 @@
 #include "app_adc.h"
 #include "app_lcd.h"
 #include "app_key.h"
+#include "app_hr.h"
 #include "wave_out.h"
 /* USER CODE END Includes */
 
@@ -52,7 +53,7 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-
+static uint16_t s_hr_shown = 0;   /* 屏上当前显示的心率，变化才重写 */
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -105,6 +106,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   App_LCD_Init();               /* 延时库 + LCD 复位序列 + 清屏为白底 */
   App_LCD_DrawAxes();           /* 白底上画黑坐标轴：t/s、U/V */
+  App_LCD_ShowHR(0);            /* 左侧状态条先摆上 "HR -- bpm"，之后只随数值刷新 */
 
   App_ADC_Start();              /* ADC1 + DMA 循环采样，TIM3 TRGO 1 kHz 触发 */
 
@@ -122,6 +124,15 @@ int main(void)
     /* USER CODE BEGIN 3 */
     /* CH455 键盘：按下靠 EXTI 标志立即处理，释放靠内部 10ms 轮读 */
     App_Key_Task();
+
+    /* 心率检测：同样追着 DMA 走，测得结果写进左侧状态条 */
+    App_HR_Task(App_ADC_NewestIndex());
+    uint16_t hr = App_HR_GetBPM();
+    if (hr != s_hr_shown)
+    {
+      s_hr_shown = hr;
+      App_LCD_ShowHR(hr);
+    }
 
     /* 实时画笔：追上 DMA 最新写入位置，采样进一点屏上就画一点 */
     App_LCD_PlotLive(App_ADC_NewestIndex());

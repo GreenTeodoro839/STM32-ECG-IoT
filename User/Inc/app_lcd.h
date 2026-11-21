@@ -24,4 +24,11 @@ void App_LCD_DrawAxes(void);
  */
 void App_LCD_PlotLive(uint16_t newest_idx);
 
+/**
+  * @brief  在左侧状态条显示心率："HR" + 红色数字 + "bpm"
+  * @param  bpm  30~200；0 显示 "--"（尚未测得有效值）
+  * @note   只在数值变化时调用，白底重写不留残影，不碰绘图区
+  */
+void App_LCD_ShowHR(uint16_t bpm);
+
 #endif /* __APP_LCD_H */

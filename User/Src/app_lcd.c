@@ -6,11 +6,11 @@
 
 /* ------------------ 绘图区参数（屏幕 240x240，屏幕坐标原点在左上角） ------------------ */
 /* 坐标系原点放在屏幕左下：横轴 t/s，纵轴 U/V */
-#define PLOT_OX       30      /* Y 轴所在的像素列：t = 0 s */
+#define PLOT_OX       54      /* Y 轴所在的像素列：t = 0 s；最左 0~25 px 是状态条，放心率 */
 #define PLOT_OY       208     /* X 轴所在的像素行：U = 0 V */
 #define PLOT_TOP      10      /* 纵轴顶端像素行：U = 3.3 V */
 #define PLOT_X_MAX    226     /* 横轴最右像素列：t = 2.0 s */
-#define PLOT_X_STEP   49      /* 横轴刻度间隔 49 px = 0.5 s */
+#define PLOT_X_STEP   43      /* 横轴刻度间隔 43 px = 0.5 s（绘图区宽 226-54 = 172 px） */
 #define PLOT_Y_STEP    30     /* 纵轴刻度间隔 30 px = 0.5 V */
 #define PLOT_T_MAX    2.0f    /* 横轴时间范围 0 ~ 2.0 s */
 #define PLOT_V_MAX    3.3f    /* 纵轴电压范围 0 ~ 3.3 V */
@@ -98,7 +98,7 @@ void App_LCD_DrawAxes(void)
   for (yy = PLOT_OY; yy >= PLOT_TOP; yy -= PLOT_Y_STEP)
   {
     LCD_DrawLine(PLOT_OX - 3, (uint16_t)yy, PLOT_OX + 3, (uint16_t)yy, BLACK);
-    Plot_Label1(2, (uint16_t)(yy - 8),
+    Plot_Label1(26, (uint16_t)(yy - 8),   /* 刻度数字右移，别侵入左侧状态条 */
                 (float)(PLOT_OY - yy) * PLOT_V_MAX / (float)(PLOT_OY - PLOT_TOP),
                 BLACK);
   }
@@ -174,4 +174,32 @@ void App_LCD_PlotLive(uint16_t newest_idx)
       s_have_prev = 0;
     }
   }
+}
+
+/**
+  * @brief  在左侧状态条显示心率："HR" + 红色读数 + "bpm"
+  * @param  bpm  30~200；0 = 尚未测得，显示 "--"
+  * @note   8x16 字体三个字符宽 24 px，正好放进 0~25 px 状态条；
+  *         mode=0 连白底一起写，前导空格负责擦掉旧数字，不留残影；
+  *         只在数值变化时调用，不会反复刷屏
+  */
+void App_LCD_ShowHR(uint16_t bpm)
+{
+  uint8_t s[4];
+
+  LCD_ShowString(0, 8,  (const uint8_t *)"HR",  BLACK, WHITE, 16, 0);
+  LCD_ShowString(0, 44, (const uint8_t *)"bpm", BLACK, WHITE, 16, 0);
+
+  if (bpm == 0)
+  {
+    LCD_ShowString(0, 26, (const uint8_t *)" --", RED, WHITE, 16, 0);
+    return;
+  }
+  if (bpm > 999) bpm = 999;
+
+  s[0] = (bpm >= 100) ? (uint8_t)('0' + bpm / 100)     : ' ';
+  s[1] = (bpm >= 10)  ? (uint8_t)('0' + bpm / 10 % 10) : ' ';
+  s[2] = (uint8_t)('0' + bpm % 10);
+  s[3] = 0;
+  LCD_ShowString(0, 26, s, RED, WHITE, 16, 0);
 }
