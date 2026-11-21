@@ -30,6 +30,7 @@
 /* USER CODE BEGIN Includes */
 #include "app_adc.h"
 #include "app_lcd.h"
+#include "app_key.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -105,6 +106,8 @@ int main(void)
   App_LCD_DrawAxes();           /* 白底上画黑坐标轴：t/s、U/V */
 
   App_ADC_Start();              /* ADC1 + DMA 循环采样，TIM3 TRGO 1 kHz 触发 */
+
+  App_Key_Init();               /* CH455：两线位操作 + 打开键盘扫描，INT# 下降沿通知 */
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -114,6 +117,9 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    /* CH455 键盘：按下靠 EXTI 标志立即处理，释放靠内部 10ms 轮读 */
+    App_Key_Task();
+
     /* 实时画笔：追上 DMA 最新写入位置，采样进一点屏上就画一点 */
     App_LCD_PlotLive(App_ADC_NewestIndex());
   }
