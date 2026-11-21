@@ -31,6 +31,7 @@
 #include "app_adc.h"
 #include "app_lcd.h"
 #include "app_key.h"
+#include "wave_out.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -108,6 +109,8 @@ int main(void)
   App_ADC_Start();              /* ADC1 + DMA 循环采样，TIM3 TRGO 1 kHz 触发 */
 
   App_Key_Init();               /* CH455：两线位操作 + 打开键盘扫描，INT# 下降沿通知 */
+
+  WaveOut_Start();  /* DAC 波形输出：启动一次，此后硬件自动循环，不占用 CPU */
   /* USER CODE END 2 */
 
   /* Infinite loop */
