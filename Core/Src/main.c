@@ -161,7 +161,7 @@ int main(void)
       Seg_ShowHR(hr);           /* 数码管同步：第一位灭，后三位显示心率 */
     }
 
-    /* 实时画笔：追上 DMA 最新写入位置，采样进一点屏上就画一点 */
+    /* 实时滚动显示：攒够一帧采样就把整窗曲线左移重画，最新点在最右 */
     App_LCD_PlotLive(App_ADC_NewestIndex());
   }
   /* USER CODE END 3 */
