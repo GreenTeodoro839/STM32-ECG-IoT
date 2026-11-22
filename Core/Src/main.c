@@ -33,6 +33,7 @@
 #include "app_key.h"
 #include "app_hr.h"
 #include "wave_out.h"
+#include "ch455.h"      /* 例程库：数码管显示（CH455_Display 等） */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -64,6 +65,30 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+/* 数码管显示心率：第一位(最左)保持灭，后三位显示 bpm。
+ * 与 LCD 状态条同语义：0=未测得显示"--"；前导零熄灭（74 -> " 7 4"）。
+ * 数码管位号 1~4 对应 CH450 缓冲索引 2~5；写 0 即该位熄灭。 */
+static void Seg_ShowHR(uint16_t bpm)
+{
+  if (bpm == 0)                       /* 未测得：右侧两位摆 "--" */
+  {
+    CH450_buf_index(3, 0);            /* 第 2 位灭 */
+    CH450_buf_index(4, 0x40);         /* 段 g = 横杠 */
+    CH450_buf_index(5, 0x40);
+    return;
+  }
+  if (bpm > 999) bpm = 999;
+  {
+    uint8_t h = (uint8_t)((bpm / 100) % 10);
+    uint8_t t = (uint8_t)((bpm / 10) % 10);
+    uint8_t u = (uint8_t)(bpm % 10);
+
+    if (h) CH455_Display(2, h); else CH450_buf_index(3, 0);   /* 百位 */
+    if (h || t) CH455_Display(3, t); else CH450_buf_index(4, 0); /* 十位 */
+    CH455_Display(4, u);                                        /* 个位 */
+  }
+}
 
 /* USER CODE END 0 */
 
@@ -111,6 +136,7 @@ int main(void)
   App_ADC_Start();              /* ADC1 + DMA 循环采样，TIM3 TRGO 1 kHz 触发 */
 
   App_Key_Init();               /* CH455：两线位操作 + 打开键盘扫描，INT# 下降沿通知 */
+  Seg_ShowHR(0);                /* 数码管第一位灭，右侧先摆 "--" */
 
   WaveOut_Start();  /* DAC 波形输出：启动一次，此后硬件自动循环，不占用 CPU */
   /* USER CODE END 2 */
@@ -132,6 +158,7 @@ int main(void)
     {
       s_hr_shown = hr;
       App_LCD_ShowHR(hr);
+      Seg_ShowHR(hr);           /* 数码管同步：第一位灭，后三位显示心率 */
     }
 
     /* 实时画笔：追上 DMA 最新写入位置，采样进一点屏上就画一点 */
