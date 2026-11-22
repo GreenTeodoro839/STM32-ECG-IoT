@@ -42,9 +42,10 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined library search paths
 )
 
-# Add user sources (User/Src + CH455/IIC example library)
+# Add user sources (自己的代码在 User/Src；例程库各住独立目录，逐目录枚举)
 file(GLOB_RECURSE USER_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/User/Src/*.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/User/LCD/*.c
     ${CMAKE_CURRENT_SOURCE_DIR}/User/IIC/*.c
     ${CMAKE_CURRENT_SOURCE_DIR}/User/CH455/*.c
 )
@@ -57,6 +58,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/User/Inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/User/LCD
     ${CMAKE_CURRENT_SOURCE_DIR}/User/IIC
     ${CMAKE_CURRENT_SOURCE_DIR}/User/CH455
 )
