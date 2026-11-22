@@ -1,24 +1,24 @@
 #include "myiic.h"
 #include "delay.h"
 //////////////////////////////////////////////////////////////////////////////////	 
-//±¾³ÌÐòÖ»¹©Ñ§Ï°Ê¹ÓÃ£¬Î´¾­×÷ÕßÐí¿É£¬²»µÃÓÃÓÚÆäËüÈÎºÎÓÃÍ¾
-// STM32H750¿ª·¢°å
-//IICÇý¶¯´úÂë	   
+//æœ¬ç¨‹åºåªä¾›å­¦ä¹ ä½¿ç”¨ï¼Œæœªç»ä½œè€…è®¸å¯ï¼Œä¸å¾—ç”¨äºŽå…¶å®ƒä»»ä½•ç”¨é€”
+// STM32H750å¼€å‘æ¿
+//IICé©±åŠ¨ä»£ç 	   
 //All rights reserved									  
 ////////////////////////////////////////////////////////////////////////////////// 	
 
-//IIC³õÊ¼»¯
+//IICåˆå§‹åŒ–
 void IIC_Init(void)
 {
     GPIO_InitTypeDef GPIO_Initure;
     
-    __HAL_RCC_GPIOC_CLK_ENABLE();   //Ê¹ÄÜGPIOCÊ±ÖÓ
+    __HAL_RCC_GPIOC_CLK_ENABLE();   //ä½¿èƒ½GPIOCæ—¶é’Ÿ
     
-    //PC14,15³õÊ¼»¯ÉèÖÃ
+    //PC14,15åˆå§‹åŒ–è®¾ç½®
     GPIO_Initure.Pin=GPIO_PIN_14|GPIO_PIN_15;
-    GPIO_Initure.Mode=GPIO_MODE_OUTPUT_PP;  //ÍÆÍìÊä³ö
-    GPIO_Initure.Pull=GPIO_PULLUP;          //ÉÏÀ­
-    GPIO_Initure.Speed=GPIO_SPEED_FAST;     //¿ìËÙ
+    GPIO_Initure.Mode=GPIO_MODE_OUTPUT_PP;  //æŽ¨æŒ½è¾“å‡º
+    GPIO_Initure.Pull=GPIO_PULLUP;          //ä¸Šæ‹‰
+    GPIO_Initure.Speed=GPIO_SPEED_FAST;     //å¿«é€Ÿ
     HAL_GPIO_Init(GPIOC,&GPIO_Initure);
     
     IIC_SDA_1;
@@ -27,35 +27,35 @@ void IIC_Init(void)
 
 
 
-//²úÉúIICÆðÊ¼ÐÅºÅ
+//äº§ç”ŸIICèµ·å§‹ä¿¡å·
 void IIC_Start(void)
 {
-	SDA_OUT();     //sdaÏßÊä³ö
+	SDA_OUT();     //sdaçº¿è¾“å‡º
 	IIC_SDA_1;	  	  
 	IIC_SCL_1;
 	delay_us(1);
  	IIC_SDA_0;//START:when CLK is high,DATA change form high to low 
 	delay_us(1);
-	IIC_SCL_0;//Ç¯×¡I2C×ÜÏß£¬×¼±¸·¢ËÍ»ò½ÓÊÕÊý¾Ý 
+	IIC_SCL_0;//é’³ä½I2Cæ€»çº¿ï¼Œå‡†å¤‡å‘é€æˆ–æŽ¥æ”¶æ•°æ® 
 }	  
-//²úÉúIICÍ£Ö¹ÐÅºÅ
+//äº§ç”ŸIICåœæ­¢ä¿¡å·
 void IIC_Stop(void)
 {
-	SDA_OUT();//sdaÏßÊä³ö
+	SDA_OUT();//sdaçº¿è¾“å‡º
 	IIC_SCL_0;
 	IIC_SDA_0;//STOP:when CLK is high DATA change form low to high
  	delay_us(1);
 	IIC_SCL_1; 
 	delay_us(1);			
-	IIC_SDA_1;//·¢ËÍI2C×ÜÏß½áÊøÐÅºÅ				   	
+	IIC_SDA_1;//å‘é€I2Cæ€»çº¿ç»“æŸä¿¡å·				   	
 }
-//µÈ´ýÓ¦´ðÐÅºÅµ½À´
-//·µ»ØÖµ£º1£¬½ÓÊÕÓ¦´ðÊ§°Ü
-//        0£¬½ÓÊÕÓ¦´ð³É¹¦
+//ç­‰å¾…åº”ç­”ä¿¡å·åˆ°æ¥
+//è¿”å›žå€¼ï¼š1ï¼ŒæŽ¥æ”¶åº”ç­”å¤±è´¥
+//        0ï¼ŒæŽ¥æ”¶åº”ç­”æˆåŠŸ
 uint8_t IIC_Wait_Ack(void)
 {
 	uint8_t ucErrTime=0;
-	SDA_IN();      //SDAÉèÖÃÎªÊäÈë  
+	SDA_IN();      //SDAè®¾ç½®ä¸ºè¾“å…¥  
 	IIC_SDA_1;delay_us(1);	   
 	IIC_SCL_1;delay_us(1);	 
 	while(READ_SDA)
@@ -67,10 +67,10 @@ uint8_t IIC_Wait_Ack(void)
 			return 1;
 		}
 	}
-	IIC_SCL_0;//Ê±ÖÓÊä³ö0 	   
+	IIC_SCL_0;//æ—¶é’Ÿè¾“å‡º0 	   
 	return 0;  
 } 
-//²úÉúACKÓ¦´ð
+//äº§ç”ŸACKåº”ç­”
 void IIC_Ack(void)
 {
 	IIC_SCL_0;
@@ -81,7 +81,7 @@ void IIC_Ack(void)
 	delay_us(1);
 	IIC_SCL_0;
 }
-//²»²úÉúACKÓ¦´ð		    
+//ä¸äº§ç”ŸACKåº”ç­”		    
 void IIC_NAck(void)
 {
 	IIC_SCL_0;
@@ -92,15 +92,15 @@ void IIC_NAck(void)
 	delay_us(1);
 	IIC_SCL_0;
 }					 				     
-//IIC·¢ËÍÒ»¸ö×Ö½Ú
-//·µ»Ø´Ó»úÓÐÎÞÓ¦´ð
-//1£¬ÓÐÓ¦´ð
-//0£¬ÎÞÓ¦´ð			  
+//IICå‘é€ä¸€ä¸ªå­—èŠ‚
+//è¿”å›žä»Žæœºæœ‰æ— åº”ç­”
+//1ï¼Œæœ‰åº”ç­”
+//0ï¼Œæ— åº”ç­”			  
 void IIC_Send_Byte(uint8_t txd)
 {                        
     uint8_t t;   
 		SDA_OUT(); 	    
-    IIC_SCL_0;//À­µÍÊ±ÖÓ¿ªÊ¼Êý¾Ý´«Êä
+    IIC_SCL_0;//æ‹‰ä½Žæ—¶é’Ÿå¼€å§‹æ•°æ®ä¼ è¾“
     for(t=0;t<8;t++)
     {         
 				if((txd&0x80)>>7 == 1)
@@ -113,18 +113,18 @@ void IIC_Send_Byte(uint8_t txd)
 				}
 //        IIC_SDA=(txd&0x80)>>7;
         txd<<=1; 	  
-//				delay_us(1);   //¶ÔTEA5767ÕâÈý¸öÑÓÊ±¶¼ÊÇ±ØÐëµÄ
+//				delay_us(1);   //å¯¹TEA5767è¿™ä¸‰ä¸ªå»¶æ—¶éƒ½æ˜¯å¿…é¡»çš„
 				IIC_SCL_1;
 				delay_us(1); 
 				IIC_SCL_0;	
 				delay_us(1);
     }	 
 } 	    
-//¶Á1¸ö×Ö½Ú£¬ack=1Ê±£¬·¢ËÍACK£¬ack=0£¬·¢ËÍnACK   
+//è¯»1ä¸ªå­—èŠ‚ï¼Œack=1æ—¶ï¼Œå‘é€ACKï¼Œack=0ï¼Œå‘é€nACK   
 uint8_t IIC_Read_Byte(uint8_t ack)
 {
 	uint8_t i,receive=0;
-	SDA_IN();//SDAÉèÖÃÎªÊäÈë
+	SDA_IN();//SDAè®¾ç½®ä¸ºè¾“å…¥
   for(i=0;i<8;i++ )
 	{
         IIC_SCL_0; 
@@ -135,9 +135,9 @@ uint8_t IIC_Read_Byte(uint8_t ack)
 		delay_us(1); 
     }					 
     if (!ack)
-        IIC_NAck();//·¢ËÍnACK
+        IIC_NAck();//å‘é€nACK
     else
-        IIC_Ack(); //·¢ËÍACK   
+        IIC_Ack(); //å‘é€ACK   
     return receive;
 }
 

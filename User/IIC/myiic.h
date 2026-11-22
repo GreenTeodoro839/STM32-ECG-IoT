@@ -3,12 +3,12 @@
 #include "stdint.h"
 #include "stm32f4xx_hal.h"
 //////////////////////////////////////////////////////////////////////////////////	 
-//±¾³ÌÐòÖ»¹©Ñ§Ï°Ê¹ÓÃ£¬Î´¾­×÷ÕßÐí¿É£¬²»µÃÓÃÓÚÆäËüÈÎºÎÓÃÍ¾
+//æœ¬ç¨‹åºåªä¾›å­¦ä¹ ä½¿ç”¨ï¼Œæœªç»ä½œè€…è®¸å¯ï¼Œä¸å¾—ç”¨äºŽå…¶å®ƒä»»ä½•ç”¨é€”
 //All rights reserved									  
 ////////////////////////////////////////////////////////////////////////////////// 	
-//IO·½ÏòÉèÖÃ
-#define SDA_IN()  {GPIOC->MODER&=~(uint32_t)(3U<<(15*2));GPIOC->MODER|=(uint32_t)(0U<<15*2);}	//PC15ÊäÈëÄ£Ê½
-#define SDA_OUT() {GPIOC->MODER&=~(uint32_t)(3U<<(15*2));GPIOC->MODER|=(uint32_t)(1U<<15*2);} //PC15Êä³öÄ£Ê½
+//IOæ–¹å‘è®¾ç½®
+#define SDA_IN()  {GPIOC->MODER&=~(uint32_t)(3U<<(15*2));GPIOC->MODER|=(uint32_t)(0U<<15*2);}	//PC15è¾“å…¥æ¨¡å¼
+#define SDA_OUT() {GPIOC->MODER&=~(uint32_t)(3U<<(15*2));GPIOC->MODER|=(uint32_t)(1U<<15*2);} //PC15è¾“å‡ºæ¨¡å¼
 
 
 #define IIC_SCL_0  HAL_GPIO_WritePin(GPIOC,GPIO_PIN_14,GPIO_PIN_RESET) //SCL
@@ -17,16 +17,16 @@
 #define IIC_SDA_0  HAL_GPIO_WritePin(GPIOC,GPIO_PIN_15,GPIO_PIN_RESET) //SDA
 #define IIC_SDA_1  HAL_GPIO_WritePin(GPIOC,GPIO_PIN_15,GPIO_PIN_SET) //SDA
 
-#define READ_SDA  HAL_GPIO_ReadPin(GPIOC,GPIO_PIN_15)  //ÊäÈëSDA
-//IICËùÓÐ²Ù×÷º¯Êý
-void IIC_Init(void);                //³õÊ¼»¯IICµÄIO¿Ú				 
-void IIC_Start(void);				//·¢ËÍIIC¿ªÊ¼ÐÅºÅ
-void IIC_Stop(void);	  			//·¢ËÍIICÍ£Ö¹ÐÅºÅ
-void IIC_Send_Byte(uint8_t txd);			//IIC·¢ËÍÒ»¸ö×Ö½Ú
-uint8_t IIC_Read_Byte(uint8_t ack);//IIC¶ÁÈ¡Ò»¸ö×Ö½Ú
-uint8_t IIC_Wait_Ack(void); 				//IICµÈ´ýACKÐÅºÅ
-void IIC_Ack(void);					//IIC·¢ËÍACKÐÅºÅ
-void IIC_NAck(void);				//IIC²»·¢ËÍACKÐÅºÅ
+#define READ_SDA  HAL_GPIO_ReadPin(GPIOC,GPIO_PIN_15)  //è¾“å…¥SDA
+//IICæ‰€æœ‰æ“ä½œå‡½æ•°
+void IIC_Init(void);                //åˆå§‹åŒ–IICçš„IOå£				 
+void IIC_Start(void);				//å‘é€IICå¼€å§‹ä¿¡å·
+void IIC_Stop(void);	  			//å‘é€IICåœæ­¢ä¿¡å·
+void IIC_Send_Byte(uint8_t txd);			//IICå‘é€ä¸€ä¸ªå­—èŠ‚
+uint8_t IIC_Read_Byte(uint8_t ack);//IICè¯»å–ä¸€ä¸ªå­—èŠ‚
+uint8_t IIC_Wait_Ack(void); 				//IICç­‰å¾…ACKä¿¡å·
+void IIC_Ack(void);					//IICå‘é€ACKä¿¡å·
+void IIC_NAck(void);				//IICä¸å‘é€ACKä¿¡å·
 
 void IIC_Write_One_Byte(uint8_t daddr,uint8_t addr,uint8_t data);
 uint8_t IIC_Read_One_Byte(uint8_t daddr,uint8_t addr);	 

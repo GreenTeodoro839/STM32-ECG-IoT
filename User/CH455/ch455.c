@@ -4,90 +4,86 @@
 #include "delay.h"
 
 //////////////////////////////////////////////////////////////////////////////////	 
-//±¾³ÌĞòÖ»¹©Ñ§Ï°Ê¹ÓÃ£¬Î´¾­×÷ÕßĞí¿É£¬²»µÃÓÃÓÚÆäËüÈÎºÎÓÃÍ¾
-// STM32F429¿ª·¢°å
+//æœ¬ç¨‹åºåªä¾›å­¦ä¹ ä½¿ç”¨ï¼Œæœªç»ä½œè€…è®¸å¯ï¼Œä¸å¾—ç”¨äºå…¶å®ƒä»»ä½•ç”¨é€”
+// STM32F429å¼€å‘æ¿
 //All rights reserved									  
 ////////////////////////////////////////////////////////////////////////////////// 	
 
-uint8_t CH450_buf[6];                 //6Î»ÊıÂë¹Ü
+uint8_t CH450_buf[6];                 //6ä½æ•°ç ç®¡
 const uint8_t BCD_decode_tab[0x10] = { 0X3F, 0X06, 0X5B, 0X4F, 0X66, 0X6D, 0X7D, 0X07, 0X7F, 0X6F, 0X77, 0X7C, 0X39, 0X5E, 0X79, 0X71 };
-uint16_t CH455_KEY_RX_FLAG=0;       //¼üÅÌ½ÓÊÕ×´Ì¬±ê¼Ç	
-uint8_t CH455_KEY_NUM=0;					//°´ÏÂ¼üÅÌµÄÖµ
+uint16_t CH455_KEY_RX_FLAG=0;       //é”®ç›˜æ¥æ”¶çŠ¶æ€æ ‡è®°	
+uint8_t CH455_KEY_NUM=0;					//æŒ‰ä¸‹é”®ç›˜çš„å€¼
 
-void CH450_Write(uint16_t cmd)	//Ğ´ÃüÁî
+void CH450_Write(uint16_t cmd)	//å†™å‘½ä»¤
 {
-		IIC_Start();               /*Æô¶¯×ÜÏß*/
+		IIC_Start();               /*å¯åŠ¨æ€»çº¿*/
    	IIC_Send_Byte(((uint8_t)(cmd>>7)&CH450_I2C_MASK)|CH450_I2C_ADDR1);
 		IIC_Wait_Ack(); 
-   	IIC_Send_Byte((uint8_t)cmd);               /*·¢ËÍÊı¾İ*/
+   	IIC_Send_Byte((uint8_t)cmd);               /*å‘é€æ•°æ®*/
 		IIC_Wait_Ack(); 
-  	IIC_Stop();                 /*½áÊø×ÜÏß*/ 
+  	IIC_Stop();                 /*ç»“æŸæ€»çº¿*/ 
 }
 
-void	CH450_buf_write( uint16_t cmd )  // ÏòCH450Êä³öÊı¾İ»òÕß²Ù×÷ÃüÁî,×Ô¶¯½¨Á¢Êı¾İÓ³Ïó
+void	CH450_buf_write( uint16_t cmd )  // å‘CH450è¾“å‡ºæ•°æ®æˆ–è€…æ“ä½œå‘½ä»¤,è‡ªåŠ¨å»ºç«‹æ•°æ®æ˜ è±¡
 {
 	if ( cmd & 0x1000 ) 
-		{   // ¼ÓÔØÊı¾İµÄÃüÁî,ĞèÒª±¸·İÊı¾İµ½Ó³Ïó»º³åÇø
-		CH450_buf[ (uint8_t)( ( cmd >> 8 ) - 2 ) & 0x07 ] = (uint8_t)( cmd & 0xFF );	// ±¸·İÊı¾İµ½ÏàÓ¦µÄÓ³Ïóµ¥Ôª
+		{   // åŠ è½½æ•°æ®çš„å‘½ä»¤,éœ€è¦å¤‡ä»½æ•°æ®åˆ°æ˜ è±¡ç¼“å†²åŒº
+		CH450_buf[ (uint8_t)( ( cmd >> 8 ) - 2 ) & 0x07 ] = (uint8_t)( cmd & 0xFF );	// å¤‡ä»½æ•°æ®åˆ°ç›¸åº”çš„æ˜ è±¡å•å…ƒ
 	}
-	CH450_Write( cmd );	// ·¢³ö
+	CH450_Write( cmd );	// å‘å‡º
 }
 
 
-void	CH450_buf_index( uint8_t index, uint8_t dat )  // ÏòCH450Ö¸¶¨µÄÊıÂë¹ÜÊä³öÊı¾İ,×Ô¶¯½¨Á¢Êı¾İÓ³Ïó
-// index ÎªÊıÂë¹ÜĞòºÅ,ÓĞĞ§ÖµÎª0µ½5,·Ö±ğ¶ÔÓ¦DIG2µ½DIG7
+void	CH450_buf_index( uint8_t index, uint8_t dat )  // å‘CH450æŒ‡å®šçš„æ•°ç ç®¡è¾“å‡ºæ•°æ®,è‡ªåŠ¨å»ºç«‹æ•°æ®æ˜ è±¡
+// index ä¸ºæ•°ç ç®¡åºå·,æœ‰æ•ˆå€¼ä¸º0åˆ°5,åˆ†åˆ«å¯¹åº”DIG2åˆ°DIG7
 {
 	uint16_t cmd;
-	CH450_buf[ index ] = dat;	// ±¸·İÊı¾İµ½ÏàÓ¦µÄÓ³Ïóµ¥Ôª
-	cmd = ( CH450_DIG2 + ( (uint16_t)index << 8 ) ) | dat ;	// Éú³É²Ù×÷ÃüÁî
-	CH450_Write( cmd );	// ·¢³ö
+	CH450_buf[ index ] = dat;	// å¤‡ä»½æ•°æ®åˆ°ç›¸åº”çš„æ˜ è±¡å•å…ƒ
+	cmd = ( CH450_DIG2 + ( (uint16_t)index << 8 ) ) | dat ;	// ç”Ÿæˆæ“ä½œå‘½ä»¤
+	CH450_Write( cmd );	// å‘å‡º
 }
 
-void CH450_set_bit(uint8_t bit_addr)     //¶ÎÎ»µãÁÁ
+void CH450_set_bit(uint8_t bit_addr)     //æ®µä½ç‚¹äº®
 {
 	uint8_t byte_addr;
 	byte_addr=(bit_addr&0x38)>>3;
 	if ( byte_addr < 6 ) CH450_buf_index( byte_addr, CH450_buf[byte_addr] | (1<<(bit_addr&0x07)) );
 }
 
-void CH450_clr_bit(uint8_t bit_addr)     //¶ÎÎ»Ï¨Ãğ
+void CH450_clr_bit(uint8_t bit_addr)     //æ®µä½ç†„ç­
 {
 	uint8_t byte_addr;
 	byte_addr=(bit_addr&0x38)>>3;
 	if ( byte_addr < 6 ) CH450_buf_index( byte_addr, CH450_buf[byte_addr] & ~(1<<(bit_addr&0x07)) );
 }
-//CH455³õÊ¼»¯
+//CH455åˆå§‹åŒ–
 void CH455_init(void)
 {
 	uint8_t i;
-	for ( i = 0; i < 6; i ++ ) CH450_buf_index( i, 0 ); // ÒòÎªCH450¸´Î»Ê±²»Çå¿ÕÏÔÊ¾ÄÚÈİ£¬ËùÒÔ¸Õ¿ªµçºó±ØĞëÈËÎªÇå¿Õ£¬ÔÙ¿ªÏÔÊ¾
-	CH450_buf_write(CH450_SYSON2);	// ¿ªÆôÏÔÊ¾¼°¼üÅÌ
-// Èç¹ûĞèÒª¶¨ÆÚË¢ĞÂÏÔÊ¾ÄÚÈİ£¬ÄÇÃ´Ö»ÒªÖ´ĞĞ7¸öÃüÁî£¬°üÀ¨6¸öÊı¾İ¼ÓÔØÃüÁî£¬ÒÔ¼°1¸ö¿ªÆôÏÔÊ¾ÃüÁî
-	CH455_Display(1,1);			// ÏÔÊ¾BCDÂë1
-	CH455_Display(2,2);
-	CH455_Display(3,3);
-	CH455_Display(4,4);
+	for ( i = 0; i < 6; i ++ ) CH450_buf_index( i, 0 ); // å› ä¸ºCH450å¤ä½æ—¶ä¸æ¸…ç©ºæ˜¾ç¤ºå†…å®¹ï¼Œæ‰€ä»¥åˆšå¼€ç”µåå¿…é¡»äººä¸ºæ¸…ç©ºï¼Œå†å¼€æ˜¾ç¤º
+	CH450_buf_write(CH450_SYSON2);	// å¼€å¯æ˜¾ç¤ºåŠé”®ç›˜
+// å¦‚æœéœ€è¦å®šæœŸåˆ·æ–°æ˜¾ç¤ºå†…å®¹ï¼Œé‚£ä¹ˆåªè¦æ‰§è¡Œ7ä¸ªå‘½ä»¤ï¼ŒåŒ…æ‹¬6ä¸ªæ•°æ®åŠ è½½å‘½ä»¤ï¼Œä»¥åŠ1ä¸ªå¼€å¯æ˜¾ç¤ºå‘½ä»¤
 }
 
-//ÊıÂë¹ÜÏÔÊ¾
+//æ•°ç ç®¡æ˜¾ç¤º
 void CH455_Display(uint8_t digital,uint8_t num)		
 {
 	if(digital == 1){
-		CH450_buf_write(CH450_DIG4 | BCD_decode_tab[num]);  //µÚ1Î»ÊıÂë¹ÜÏÔÊ¾
+		CH450_buf_write(CH450_DIG4 | BCD_decode_tab[num]);  //ç¬¬1ä½æ•°ç ç®¡æ˜¾ç¤º
 	}
 	else if(digital == 2){
-		CH450_buf_write(CH450_DIG5 | BCD_decode_tab[num]);  //µÚ2Î»ÊıÂë¹ÜÏÔÊ¾
+		CH450_buf_write(CH450_DIG5 | BCD_decode_tab[num]);  //ç¬¬2ä½æ•°ç ç®¡æ˜¾ç¤º
 	}
 	else if(digital == 3){
-		CH450_buf_write(CH450_DIG6 | BCD_decode_tab[num]);  //µÚ3Î»ÊıÂë¹ÜÏÔÊ¾
+		CH450_buf_write(CH450_DIG6 | BCD_decode_tab[num]);  //ç¬¬3ä½æ•°ç ç®¡æ˜¾ç¤º
 	}
 	else if(digital == 4){
-		CH450_buf_write(CH450_DIG7 | BCD_decode_tab[num]);  //µÚ4Î»ÊıÂë¹ÜÏÔÊ¾
+		CH450_buf_write(CH450_DIG7 | BCD_decode_tab[num]);  //ç¬¬4ä½æ•°ç ç®¡æ˜¾ç¤º
 	}
 }
 
 
-uint8_t CH455_Key_Read(void)		// ÏòCH450·¢³ö°´¼ü¶Á²Ù×÷ÃüÁî
+uint8_t CH455_Key_Read(void)		// å‘CH450å‘å‡ºæŒ‰é”®è¯»æ“ä½œå‘½ä»¤
 {
 		uint8_t keycode;
 		uint8_t ch455_key_num=0;
@@ -98,11 +94,11 @@ uint8_t CH455_Key_Read(void)		// ÏòCH450·¢³ö°´¼ü¶Á²Ù×÷ÃüÁî
    	keycode=IIC_Read_Byte(0);  
 		IIC_Stop();        
 
-		//½«ÂëÖµ×ª»»Îªkey1-key16
+		//å°†ç å€¼è½¬æ¢ä¸ºkey1-key16
 		switch(keycode)
 		{
 			case 0x44:
-				ch455_key_num = 0;   //¶ÔÓ¦°´¼üµÄ±àºÅkey
+				ch455_key_num = 0;   //å¯¹åº”æŒ‰é”®çš„ç¼–å·key
 				break;			
 			case 0x45:
 				ch455_key_num = 1;
@@ -158,12 +154,12 @@ uint8_t CH455_Key_Read(void)		// ÏòCH450·¢³ö°´¼ü¶Á²Ù×÷ÃüÁî
 		return(ch455_key_num);
 }
 
-// °´¼üÖĞ¶Ï»Øµ÷º¯Êı£¬ÔÚÖĞ¶Ï»·¾³ÖĞÖ´ĞĞ
+// æŒ‰é”®ä¸­æ–­å›è°ƒå‡½æ•°ï¼Œåœ¨ä¸­æ–­ç¯å¢ƒä¸­æ‰§è¡Œ
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
 	if (GPIO_Pin == GPIO_PIN_13)
 		{			
-			// ÅĞ¶ÏÖĞ¶ÏÀ´×ÔÓÚPC13¹Ü½Å
+			// åˆ¤æ–­ä¸­æ–­æ¥è‡ªäºPC13ç®¡è„š
 				CH455_KEY_RX_FLAG = 1;
 			
 				CH455_KEY_NUM = CH455_Key_Read();
@@ -172,3 +168,10 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 		}			
 }
 
+
+/* blank all digits but keep display scan running (keyboard scan rides on it) */
+void CH455_ClearDisplay(void)
+{
+	uint8_t i;
+	for (i = 0; i < 6; i++) CH450_buf_index(i, 0);
+}
