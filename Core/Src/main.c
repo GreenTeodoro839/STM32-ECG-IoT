@@ -122,7 +122,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    /* CH455 键盘：按下靠 EXTI 标志立即处理，释放靠内部 10ms 轮读 */
+    /* CH455 键盘：例程库 EXTI 回调读键码，这里转成事件入队 */
     App_Key_Task();
 
     /* 心率检测：同样追着 DMA 走，测得结果写进左侧状态条 */

@@ -5,18 +5,19 @@
 
 /*
  * CH455 4×4 矩阵键盘事件层
- * 引脚：PC13=INT#(EXTI13 下降沿)  PC14=SCL  PC15=SDA(开漏)
- * 布局：SEG0~3 自上而下 = 第 1~4 行，DIG0~3 自左向右 = 第 1~4 列，
- *       键号 = 行*4 + 列 + 1，即第一行 1~4、第二行 5~8……共 16 键。
+ * 底层直接使用官方例程库：User/CH455/ch455.c（命令与键码映射）、
+ * User/IIC/myiic.c（两线位操作）。引脚与例程一致：
+ * PC13=INT#（EXTI13 下降沿）  PC14=SCL  PC15=SDA。
+ * 键号 1~16 = 键盘标注数字（第一行 1~4……第四行 13~16）。
  *
- * 用法：App_Key_Init() 初始化后，主循环里反复调 App_Key_Task()；
+ * 用法：App_Key_Init() 后主循环反复调 App_Key_Task()，
  *       用 App_Key_Get() 取事件（返回 1 表示取到）。
- *       按下事件由 INT# 中断触发读取键码；释放由 Task 内部
- *       每 10ms 轮读键码、检测位6 变 0 得到。
+ *       按下时例程的 EXTI 回调读出键码，Task 负责转成事件入队。
+ * 注意：目前只产出按下事件（例程键码映射不区分释放码，
+ *       需要长按/释放检测时再扩展）。
  */
 
 #define KEY_EVENT_PRESS      1u
-#define KEY_EVENT_RELEASE    0u
 
 /* 键号 = 键盘上标注的数字，1~16 */
 enum {
@@ -27,8 +28,8 @@ enum {
 };
 
 typedef struct {
-    uint8_t event;   /* KEY_EVENT_PRESS / KEY_EVENT_RELEASE */
-    uint8_t key;     /* 键号 1~16，即键盘上标注的数字 */
+    uint8_t event;   /* 目前只有 KEY_EVENT_PRESS */
+    uint8_t key;     /* 键号 1~16 */
 } KeyMsg_t;
 
 void    App_Key_Init(void);
