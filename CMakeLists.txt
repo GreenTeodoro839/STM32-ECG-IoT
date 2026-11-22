@@ -77,3 +77,12 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
     # Add user defined libraries
 )
+
+# 每次链接后自动重新生成 .bin（烧录用），防止 bin 停留在旧版本被误烧
+get_filename_component(ARM_TOOL_DIR ${CMAKE_C_COMPILER} DIRECTORY)
+add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
+    COMMAND ${ARM_TOOL_DIR}/arm-none-eabi-objcopy -O binary
+            $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
+            $<TARGET_FILE_DIR:${CMAKE_PROJECT_NAME}>/${CMAKE_PROJECT_NAME}.bin
+    COMMENT "Generating ${CMAKE_PROJECT_NAME}.bin"
+)
