@@ -129,7 +129,11 @@ void App_LCD_PlotLive(uint16_t newest_idx)
 
   const uint16_t total = ADC_DATA_LENGTH;
   const float    dt    = 1.0f / ADC_SAMPLE_HZ;   /* 采样间隔 1 ms */
-  int16_t  y, y0, ymin, ymax;
+  /* y 只保存当前采样的像素行；擦除/绘制循环用专职计数器 k。
+   * 千万别拿 y 当循环计数器：循环退出时 k 停在越界值上，
+   * 若复用 y 会把 ymax+1 写进 s_prev_y，s_ymax 随之每个采样 +1
+   * 永续上涨（越界窗口在屏上回卷，就是曾经"乱画"的根因）。 */
+  int16_t  y, y0, ymin, ymax, k;
   uint16_t px;
 
   while (s_next != newest_idx)
@@ -145,7 +149,7 @@ void App_LCD_PlotLive(uint16_t newest_idx)
       if (s_ymax[px] > 0)   /* 0 表示该列从没画过（绘图区 y 恒 >= PLOT_TOP） */
       {
         LCD_Address_Set(px, (uint16_t)s_ymin[px], px, (uint16_t)s_ymax[px]);
-        for (y = s_ymin[px]; y <= s_ymax[px]; y++) LCD_WR_DATA(WHITE);
+        for (k = s_ymin[px]; k <= s_ymax[px]; k++) LCD_WR_DATA(WHITE);
       }
       s_stamp[px] = (uint8_t)s_sweep;
       s_ymin[px]  = 0x7FFF;
@@ -158,7 +162,7 @@ void App_LCD_PlotLive(uint16_t newest_idx)
     ymax = (y0 < y) ? y   : y0;
 
     LCD_Address_Set(px, (uint16_t)ymin, px, (uint16_t)ymax);
-    for (y = ymin; y <= ymax; y++) LCD_WR_DATA(RED);
+    for (k = ymin; k <= ymax; k++) LCD_WR_DATA(RED);
 
     /* 记下本轮该列画过的范围，供下一轮擦除 */
     if (ymin < s_ymin[px]) s_ymin[px] = ymin;
