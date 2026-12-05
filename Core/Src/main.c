@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "cmsis_os.h"
 #include "adc.h"
 #include "dac.h"
 #include "dma.h"
@@ -31,7 +32,6 @@
 #include "app_adc.h"
 #include "app_lcd.h"
 #include "app_key.h"
-#include "app_hr.h"
 #include "app_seg.h"
 /* USER CODE END Includes */
 
@@ -53,11 +53,12 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-static uint16_t s_hr_shown = 0;   /* 屏上当前显示的心率，变化才重写 */
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
+void MX_FREERTOS_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -114,6 +115,15 @@ int main(void)
   App_Seg_ShowHR(0);             /* 数码管第一位灭，右侧先摆 "--" */
   /* USER CODE END 2 */
 
+  /* Init scheduler */
+  osKernelInitialize();  /* Call init function for freertos objects (in cmsis_os2.c) */
+  MX_FREERTOS_Init();
+
+  /* Start scheduler */
+  osKernelStart();
+
+  /* We should never get here as control is now taken by the scheduler */
+
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
@@ -121,21 +131,6 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    /* CH455 键盘：例程库 EXTI 回调读键码，这里转成事件入队 */
-    App_Key_Task();
-
-    /* 心率检测：同样追着 DMA 走，测得结果写进左侧状态条 */
-    App_HR_Task(App_ADC_NewestIndex());
-    uint16_t hr = App_HR_GetBPM();
-    if (hr != s_hr_shown)
-    {
-      s_hr_shown = hr;
-      App_LCD_ShowHR(hr);
-      App_Seg_ShowHR(hr);        /* 数码管同步：第一位灭，后三位显示心率 */
-    }
-
-    /* 实时滚动显示：攒够一帧采样就把整窗曲线左移重画，最新点在最右 */
-    App_LCD_PlotLive(App_ADC_NewestIndex());
   }
   /* USER CODE END 3 */
 }
@@ -195,6 +190,28 @@ void SystemClock_Config(void)
 /* USER CODE BEGIN 4 */
 
 /* USER CODE END 4 */
+
+/**
+  * @brief  Period elapsed callback in non blocking mode
+  * @note   This function is called  when TIM7 interrupt took place, inside
+  * HAL_TIM_IRQHandler(). It makes a direct call to HAL_IncTick() to increment
+  * a global variable "uwTick" used as application time base.
+  * @param  htim : TIM handle
+  * @retval None
+  */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  /* USER CODE BEGIN Callback 0 */
+
+  /* USER CODE END Callback 0 */
+  if (htim->Instance == TIM7)
+  {
+    HAL_IncTick();
+  }
+  /* USER CODE BEGIN Callback 1 */
+
+  /* USER CODE END Callback 1 */
+}
 
 /**
   * @brief  This function is executed in case of error occurrence.
