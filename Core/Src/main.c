@@ -33,7 +33,6 @@
 #include "app_key.h"
 #include "app_hr.h"
 #include "app_seg.h"
-#include "wave_out.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -113,8 +112,6 @@ int main(void)
 
   App_Key_Init();               /* CH455：两线位操作 + 打开键盘扫描，INT# 下降沿通知 */
   App_Seg_ShowHR(0);             /* 数码管第一位灭，右侧先摆 "--" */
-
-  WaveOut_Start();  /* DAC 波形输出：启动一次，此后硬件自动循环，不占用 CPU */
   /* USER CODE END 2 */
 
   /* Infinite loop */
