@@ -22,17 +22,21 @@
 #include "adc.h"
 #include "dac.h"
 #include "dma.h"
+#include "i2c.h"
 #include "spi.h"
 #include "tim.h"
 #include "usart.h"
 #include "gpio.h"
+#include "fmc.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "app_adc.h"
+#include "app_cfg.h"
 #include "app_lcd.h"
 #include "app_key.h"
 #include "app_seg.h"
+#include "drv_sdram.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -104,7 +108,12 @@ int main(void)
   MX_USART1_UART_Init();
   MX_DAC_Init();
   MX_TIM6_Init();
+  MX_FMC_Init();
+  MX_I2C2_Init();
   /* USER CODE BEGIN 2 */
+  (void)Drv_SDRAM_InitAndSelfTest();
+  (void)App_Config_Init();
+
   App_LCD_Init();               /* 延时库 + LCD 复位序列 + 清屏为白底 */
   App_LCD_DrawAxes();           /* 白底上画黑坐标轴：t/s、U/V */
   App_LCD_ShowHR(0);            /* 左侧状态条先摆上 "HR -- bpm"，之后只随数值刷新 */
