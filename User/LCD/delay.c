@@ -116,8 +116,15 @@ void delay_init(uint8_t SYSCLK)
 	SysTick->LOAD=reload; 					//每1/OS_TICKS_PER_SEC秒中断一次	
 	SysTick->CTRL|=SysTick_CTRL_ENABLE_Msk; //开启SYSTICK
 #else
+	/* 不用 OS 时，原先靠 HAL_Init() 把 SysTick 配成 1 ms 周期才有计数；这里自己启动，
+	   免得依赖别人：HAL 时基改用 TIM7 后 HAL 不再碰 SysTick，FreeRTOS 又要到
+	   osKernelStart() 才接管它。调度器启动前若没人启动 SysTick，delay_us 读到的
+	   VAL 永远不变，会在这里死等 */
+	SysTick->LOAD=SYSCLK*1000-1;			//1ms 溢出一次，与 HAL/FreeRTOS 的节拍配置一致
+	SysTick->VAL=0;
+	SysTick->CTRL|=SysTick_CTRL_ENABLE_Msk; //只计数不开中断；TICKINT 由 FreeRTOS 启动调度器时再打开
 #endif
-}								    
+}
 
 #if SYSTEM_SUPPORT_OS 						//如果需要支持OS.
 //延时nus
