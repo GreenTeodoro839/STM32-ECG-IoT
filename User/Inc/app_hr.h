@@ -6,8 +6,7 @@
 /**
   * @brief  增量处理新采样：ECG 的 R 波检测与心率计算
   * @param  newest_idx  最新已写入的采样下标（来自 App_ADC_NewestIndex()）
-  * @note   主循环里和 App_LCD_PlotLive 一样反复调用即可，
-  *         内部自己记住处理进度，自动追上 DMA 的写入位置
+  * @note   由 Task_ECG 调用，内部记录处理进度并追上 DMA 写入位置
   */
 void App_HR_Task(uint16_t newest_idx);
 

@@ -1,237 +1,50 @@
 #include "delay.h"
+#include "cmsis_os2.h"
 #include "stm32f4xx_hal.h"
 
-////////////////////////////////////////////////////////////////////////////////// 	 
-//如果使用ucos,则包括下面的头文件即可.
-#if SYSTEM_SUPPORT_OS
-#include "includes.h"					//ucos 使用	  
-#endif
-//////////////////////////////////////////////////////////////////////////////////  
-//本程序只供学习使用，未经作者许可，不得用于其它任何用途
-//ALIENTEK STM32F429开发板
-//使用SysTick的普通计数模式对延迟进行管理(支持ucosii/ucosiii)
-//包括delay_us,delay_ms
-//All rights reserved
-//********************************************************************************
-//修改说明
-////////////////////////////////////////////////////////////////////////////////// 
-
-static uint32_t fac_us=0;							//us延时倍乘数
-
-#if SYSTEM_SUPPORT_OS		
-    static uint16_t fac_ms=0;				        //ms延时倍乘数,在os下,代表每个节拍的ms数
-#endif
-
-#if SYSTEM_SUPPORT_OS							//如果SYSTEM_SUPPORT_OS定义了,说明要支持OS了(不限于UCOS).
-//当delay_us/delay_ms需要支持OS的时候需要三个与OS相关的宏定义和函数来支持
-//首先是3个宏定义:
-//delay_osrunning:用于表示OS当前是否正在运行,以决定是否可以使用相关函数
-//delay_ostickspersec:用于表示OS设定的时钟节拍,delay_init将根据这个参数来初始哈systick
-//delay_osintnesting:用于表示OS中断嵌套级别,因为中断里面不可以调度,delay_ms使用该参数来决定如何运行
-//然后是3个函数:
-//delay_osschedlock:用于锁定OS任务调度,禁止调度
-//delay_osschedunlock:用于解锁OS任务调度,重新开启调度
-//delay_ostimedly:用于OS延时,可以引起任务调度.
-
-//本例程仅作UCOSII和UCOSIII的支持,其他OS,请自行参考着移植
-//支持UCOSII
-#ifdef 	OS_CRITICAL_METHOD						//OS_CRITICAL_METHOD定义了,说明要支持UCOSII				
-#define delay_osrunning		OSRunning			//OS是否运行标记,0,不运行;1,在运行
-#define delay_ostickspersec	OS_TICKS_PER_SEC	//OS时钟节拍,即每秒调度次数
-#define delay_osintnesting 	OSIntNesting		//中断嵌套级别,即中断嵌套次数
-#endif
-
-//支持UCOSIII
-#ifdef 	CPU_CFG_CRITICAL_METHOD					//CPU_CFG_CRITICAL_METHOD定义了,说明要支持UCOSIII	
-#define delay_osrunning		OSRunning			//OS是否运行标记,0,不运行;1,在运行
-#define delay_ostickspersec	OSCfg_TickRate_Hz	//OS时钟节拍,即每秒调度次数
-#define delay_osintnesting 	OSIntNestingCtr		//中断嵌套级别,即中断嵌套次数
-#endif
-
-
-//us级延时时,关闭任务调度(防止打断us级延迟)
-void delay_osschedlock(void)
+void delay_us(uint32_t us)
 {
-#ifdef CPU_CFG_CRITICAL_METHOD   			//使用UCOSIII
-	OS_ERR err; 
-	OSSchedLock(&err);						//UCOSIII的方式,禁止调度，防止打断us延时
-#else										//否则UCOSII
-	OSSchedLock();							//UCOSII的方式,禁止调度，防止打断us延时
-#endif
+  if (us == 0U)
+    return;
+
+  /* HAL_InitTick() 启动的 TIM7 以 1 MHz 向上计数。
+     多等一格，补偿开始读取 CNT 时当前微秒已经过去的部分。 */
+  const uint32_t period = TIM7->ARR + 1U;
+  uint32_t previous = TIM7->CNT;
+  uint64_t remaining = (uint64_t)us + 1U;
+
+  for (;;)
+  {
+    const uint32_t now = TIM7->CNT;
+    /* 抢占期间若漏读整圈，只会延长等待时间。 */
+    const uint32_t elapsed = (now >= previous) ? now - previous : period - previous + now;
+    if (elapsed >= remaining)
+      return;
+
+    remaining -= elapsed;
+    previous = now;
+  }
 }
 
-//us级延时时,恢复任务调度
-void delay_osschedunlock(void)
-{	
-#ifdef CPU_CFG_CRITICAL_METHOD   			//使用UCOSIII
-	OS_ERR err; 
-	OSSchedUnlock(&err);					//UCOSIII的方式,恢复调度
-#else										//否则UCOSII
-	OSSchedUnlock();						//UCOSII的方式,恢复调度
-#endif
-}
-
-//调用OS自带的延时函数延时
-//ticks:延时的节拍数
-void delay_ostimedly(uint32_t ticks)
+void delay_ms(uint16_t ms)
 {
-#ifdef CPU_CFG_CRITICAL_METHOD
-	OS_ERR err; 
-	OSTimeDly(ticks,OS_OPT_TIME_PERIODIC,&err); //UCOSIII延时采用周期模式
-#else
-	OSTimeDly(ticks);						    //UCOSII延时
-#endif 
+  if (ms == 0U)
+    return;
+
+  if (__get_IPSR() != 0U || __get_PRIMASK() != 0U ||
+      __get_BASEPRI() != 0U || __get_FAULTMASK() != 0U)
+  {
+    /* 中断上下文或屏蔽中断时，TIM7 的计数器仍在运行。 */
+    delay_us((uint32_t)ms * 1000U);
+  }
+  else if (osKernelGetState() == osKernelRunning)
+  {
+    const uint32_t ticks = (uint32_t)(((uint64_t)ms * osKernelGetTickFreq() + 999U) / 1000U);
+    /* 调用可能紧邻下一次 tick，多等一拍以保证最短等待时间。 */
+    (void)osDelay(ticks + 1U);
+  }
+  else
+  {
+    HAL_Delay(ms);
+  }
 }
- 
-//systick中断服务函数,使用OS时用到
-void SysTick_Handler(void)
-{	
-    HAL_IncTick();
-	if(delay_osrunning==1)					//OS开始跑了,才执行正常的调度处理
-	{
-		OSIntEnter();						//进入中断
-		OSTimeTick();       				//调用ucos的时钟服务程序               
-		OSIntExit();       	 				//触发任务切换软中断
-	}
-}
-#endif
-			   
-//初始化延迟函数
-//当使用ucos的时候,此函数会初始化ucos的时钟节拍
-//SYSTICK的时钟固定为AHB时钟
-//SYSCLK:系统时钟频率
-void delay_init(uint8_t SYSCLK)
-{
-#if SYSTEM_SUPPORT_OS 						//如果需要支持OS.
-	uint32_t reload;
-#endif
-    HAL_SYSTICK_CLKSourceConfig(SYSTICK_CLKSOURCE_HCLK);//SysTick频率为HCLK
-	fac_us=SYSCLK;						//不论是否使用OS,fac_us都需要使用
-#if SYSTEM_SUPPORT_OS 						//如果需要支持OS.
-	reload=SYSCLK;					    //每秒钟的计数次数 单位为K	   
-	reload*=1000000/delay_ostickspersec;	//根据delay_ostickspersec设定溢出时间
-											//reload为24位寄存器,最大值:16777216,在180M下,约合0.745s左右	
-	fac_ms=1000/delay_ostickspersec;		//代表OS可以延时的最少单位	   
-	SysTick->CTRL|=SysTick_CTRL_TICKINT_Msk;//开启SYSTICK中断
-	SysTick->LOAD=reload; 					//每1/OS_TICKS_PER_SEC秒中断一次	
-	SysTick->CTRL|=SysTick_CTRL_ENABLE_Msk; //开启SYSTICK
-#else
-	/* 不用 OS 时，原先靠 HAL_Init() 把 SysTick 配成 1 ms 周期才有计数；这里自己启动，
-	   免得依赖别人：HAL 时基改用 TIM7 后 HAL 不再碰 SysTick，FreeRTOS 又要到
-	   osKernelStart() 才接管它。调度器启动前若没人启动 SysTick，delay_us 读到的
-	   VAL 永远不变，会在这里死等 */
-	SysTick->LOAD=SYSCLK*1000-1;			//1ms 溢出一次，与 HAL/FreeRTOS 的节拍配置一致
-	SysTick->VAL=0;
-	SysTick->CTRL|=SysTick_CTRL_ENABLE_Msk; //只计数不开中断；TICKINT 由 FreeRTOS 启动调度器时再打开
-#endif
-}
-
-#if SYSTEM_SUPPORT_OS 						//如果需要支持OS.
-//延时nus
-//nus:要延时的us数.	
-//nus:0~190887435(最大值即2^32/fac_us@fac_us=22.5)	    								   
-void delay_us(uint32_t nus)
-{		
-	uint32_t ticks;
-	uint32_t told,tnow,tcnt=0;
-	uint32_t reload=SysTick->LOAD;				//LOAD的值	    	 
-	ticks=nus*fac_us; 						//需要的节拍数 
-	delay_osschedlock();					//阻止OS调度，防止打断us延时
-	told=SysTick->VAL;        				//刚进入时的计数器值
-	while(1)
-	{
-		tnow=SysTick->VAL;	
-		if(tnow!=told)
-		{	    
-			if(tnow<told)tcnt+=told-tnow;	//这里注意一下SYSTICK是一个递减的计数器就可以了.
-			else tcnt+=reload-tnow+told;	    
-			told=tnow;
-			if(tcnt>=ticks)break;			//时间超过/等于要延迟的时间,则退出.
-		}  
-	};
-	delay_osschedunlock();					//恢复OS调度											    
-}  
-//延时nms
-//nms:要延时的ms数
-//nms:0~65535
-void delay_ms(uint16_t nms)
-{	
-	if(delay_osrunning&&delay_osintnesting==0)//如果OS已经在跑了,并且不是在中断里面(中断里面不能任务调度)	    
-	{		 
-		if(nms>=fac_ms)						//延时的时间大于OS的最少时间周期 
-		{ 
-   			delay_ostimedly(nms/fac_ms);	//OS延时
-		}
-		nms%=fac_ms;						//OS已经无法提供这么小的延时了,采用普通方式延时    
-	}
-	delay_us((uint32_t)(nms*1000));				//普通方式延时
-}
-#else  //不用ucos时
-
-//延时nus
-//nus为要延时的us数.	
-//nus:0~190887435(最大值即2^32/fac_us@fac_us=22.5)	 
-void delay_us(uint32_t nus)
-{		
-	uint32_t ticks;
-	uint32_t told,tnow,tcnt=0;
-	uint32_t reload=SysTick->LOAD;				//LOAD的值	    	 
-	ticks=nus*fac_us; 						//需要的节拍数 
-	told=SysTick->VAL;        				//刚进入时的计数器值
-	while(1)
-	{
-		tnow=SysTick->VAL;	
-		if(tnow!=told)
-		{	    
-			if(tnow<told)tcnt+=told-tnow;	//这里注意一下SYSTICK是一个递减的计数器就可以了.
-			else tcnt+=reload-tnow+told;	    
-			told=tnow;
-			if(tcnt>=ticks)break;			//时间超过/等于要延迟的时间,则退出.
-		}  
-	};
-}
-
-//延时nms
-//nms:要延时的ms数
-void delay_ms(uint16_t nms)
-{
-	uint32_t i;
-	for(i=0;i<nms;i++) delay_us(1000);
-}
-#endif
-			 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

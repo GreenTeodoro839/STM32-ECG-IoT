@@ -77,7 +77,7 @@ static void HR_Beat(uint32_t beat_ms)
 /**
   * @brief  增量处理新采样：追平 newest_idx，检测 R 波并更新心率
   * @param  newest_idx  最新已写入的采样下标（来自 App_ADC_NewestIndex()）
-  * @note   和实时画笔一样在主循环里反复调用，笔迹和检测各自独立计进度
+  * @note   由 Task_ECG 增量处理，独立于界面刷新进度
   */
 void App_HR_Task(uint16_t newest_idx)
 {

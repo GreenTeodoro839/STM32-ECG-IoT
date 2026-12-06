@@ -2,7 +2,6 @@
 #include "app_data.h"
 #include "lcd.h"
 #include "lcd_init.h"
-#include "delay.h"
 #include "spi.h"      /* 滚动重画用 HAL_SPI_Transmit 整块写像素流，绕开逐字节发送 */
 
 /* ------------------ 绘图区参数（屏幕 240x240，屏幕坐标原点在左上角） ------------------ */
@@ -54,7 +53,6 @@ static uint16_t Plot_Y(float v)
 
 void App_LCD_Init(void)
 {
-  delay_init(180);
   LCD_Init();
   LCD_Fill(0, 0, LCD_W, LCD_H, WHITE);
 }
@@ -118,7 +116,7 @@ void App_LCD_PlotLive(uint16_t newest_idx)
   static int16_t  n_ymax[PLOT_COLS];
   static uint8_t  col_buf[2 * (PLOT_OY - PLOT_TOP + 1)];  /* 单列像素流（RGB565 大端字节序） */
   static uint16_t s_last;              /* 上一帧渲染时对应的缓冲下标 */
-  static uint8_t  s_full = 0;          /* 缓冲写满一圈后才开始画，避免上电半窗假数据 */
+  static uint8_t  s_first = 1;         /* 首帧没有可复用的像素范围 */
 
   const uint16_t total = ADC_DATA_LENGTH;
   uint16_t k, p, px, c, i, n;
@@ -128,20 +126,16 @@ void App_LCD_PlotLive(uint16_t newest_idx)
   uint16_t cur_c = 0xFFFF;   /* 正在累计的列下标，先置无效 */
   uint8_t  have_prev = 0;
 
-  /* ---- 缓冲还没写满一圈：等它转完再动笔，第一帧就是完整的 2 s 波形 ---- */
-  if (!s_full)
+  if (s_first)
   {
-    if (newest_idx < s_last)          /* 下标回绕了，说明整圈已经写满 */
-    {
-      s_full = 1;
-      for (i = 0; i < PLOT_COLS; i++) s_ymax[i] = -1;
-    }
-    else { s_last = newest_idx; return; }
+    s_first = 0;
+    for (i = 0; i < PLOT_COLS; i++) s_ymax[i] = -1;
   }
-
-  /* ---- 攒够一帧的采样再重画（主循环空转时这里立即返回） ---- */
-  if ((uint16_t)(newest_idx + total - s_last) % total < PLOT_FRAME_SAMPLES)
+  else if ((uint16_t)(newest_idx + total - s_last) % total < PLOT_FRAME_SAMPLES)
+  {
+    /* 首帧之后，每积累一帧的采样再重画。 */
     return;
+  }
 
   /* ---- 第一遍：从最老到最新扫一遍缓冲，算出每一列本帧的 y 范围 ---- */
   for (i = 0; i < PLOT_COLS; i++) n_ymax[i] = -1;

@@ -11,8 +11,8 @@
 //修改说明
 ////////////////////////////////////////////////////////////////////////////////// 
 
-void delay_init(uint8_t SYSCLK);
-void delay_ms(uint16_t nms);
-void delay_us(uint32_t nus);
+/* 在 HAL_Init() 启动 TIM7 时基后调用。 */
+void delay_ms(uint16_t ms);
+void delay_us(uint32_t us);
 #endif
 

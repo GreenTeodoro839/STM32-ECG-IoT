@@ -31,11 +31,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "app_adc.h"
 #include "app_cfg.h"
-#include "app_lcd.h"
-#include "app_key.h"
-#include "app_seg.h"
 #include "drv_sdram.h"
 /* USER CODE END Includes */
 
@@ -113,15 +109,6 @@ int main(void)
   /* USER CODE BEGIN 2 */
   (void)Drv_SDRAM_InitAndSelfTest();
   (void)App_Config_Init();
-
-  App_LCD_Init();               /* 延时库 + LCD 复位序列 + 清屏为白底 */
-  App_LCD_DrawAxes();           /* 白底上画黑坐标轴：t/s、U/V */
-  App_LCD_ShowHR(0);            /* 左侧状态条先摆上 "HR -- bpm"，之后只随数值刷新 */
-
-  App_ADC_Start();              /* ADC1 + DMA 循环采样，TIM3 TRGO 1 kHz 触发 */
-
-  App_Key_Init();               /* CH455：两线位操作 + 打开键盘扫描，INT# 下降沿通知 */
-  App_Seg_ShowHR(0);             /* 数码管第一位灭，右侧先摆 "--" */
   /* USER CODE END 2 */
 
   /* Init scheduler */

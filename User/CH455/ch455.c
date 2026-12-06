@@ -1,7 +1,5 @@
 #include "ch455.h"
 #include "myiic.h"
-#include "stm32f4xx_hal.h"
-#include "delay.h"
 
 //////////////////////////////////////////////////////////////////////////////////	 
 //本程序只供学习使用，未经作者许可，不得用于其它任何用途
@@ -11,8 +9,6 @@
 
 uint8_t CH450_buf[6];                 //6位数码管
 const uint8_t BCD_decode_tab[0x10] = { 0X3F, 0X06, 0X5B, 0X4F, 0X66, 0X6D, 0X7D, 0X07, 0X7F, 0X6F, 0X77, 0X7C, 0X39, 0X5E, 0X79, 0X71 };
-uint16_t CH455_KEY_RX_FLAG=0;       //键盘接收状态标记	
-uint8_t CH455_KEY_NUM=0;					//按下键盘的值
 
 void CH450_Write(uint16_t cmd)	//写命令
 {
@@ -153,21 +149,6 @@ uint8_t CH455_Key_Read(void)		// 向CH450发出按键读操作命令
 		
 		return(ch455_key_num);
 }
-
-// 按键中断回调函数，在中断环境中执行
-void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
-{
-	if (GPIO_Pin == GPIO_PIN_13)
-		{			
-			// 判断中断来自于PC13管脚
-				CH455_KEY_RX_FLAG = 1;
-			
-				CH455_KEY_NUM = CH455_Key_Read();
-				__HAL_GPIO_EXTI_CLEAR_FLAG(GPIO_PIN_13);
-			
-		}			
-}
-
 
 /* blank all digits but keep display scan running (keyboard scan rides on it) */
 void CH455_ClearDisplay(void)

@@ -54,6 +54,20 @@ const osThreadAttr_t MainTask_attributes = {
   .stack_size = 512 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
+/* Definitions for Task_ECG */
+osThreadId_t Task_ECGHandle;
+const osThreadAttr_t Task_ECG_attributes = {
+  .name = "Task_ECG",
+  .stack_size = 1024 * 4,
+  .priority = (osPriority_t) osPriorityHigh,
+};
+/* Definitions for Task_UI */
+osThreadId_t Task_UIHandle;
+const osThreadAttr_t Task_UI_attributes = {
+  .name = "Task_UI",
+  .stack_size = 768 * 4,
+  .priority = (osPriority_t) osPriorityBelowNormal,
+};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -61,6 +75,8 @@ const osThreadAttr_t MainTask_attributes = {
 /* USER CODE END FunctionPrototypes */
 
 void App_Main_Thread(void *argument);
+void App_ECG_Thread(void *argument);
+void App_UI_Thread(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -129,6 +145,12 @@ void MX_FREERTOS_Init(void) {
   /* creation of MainTask */
   MainTaskHandle = osThreadNew(App_Main_Thread, NULL, &MainTask_attributes);
 
+  /* creation of Task_ECG */
+  Task_ECGHandle = osThreadNew(App_ECG_Thread, NULL, &Task_ECG_attributes);
+
+  /* creation of Task_UI */
+  Task_UIHandle = osThreadNew(App_UI_Thread, NULL, &Task_UI_attributes);
+
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
   /* USER CODE END RTOS_THREADS */
@@ -155,6 +177,42 @@ __weak void App_Main_Thread(void *argument)
     osDelay(1);
   }
   /* USER CODE END App_Main_Thread */
+}
+
+/* USER CODE BEGIN Header_App_ECG_Thread */
+/**
+* @brief Function implementing the Task_ECG thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_App_ECG_Thread */
+__weak void App_ECG_Thread(void *argument)
+{
+  /* USER CODE BEGIN App_ECG_Thread */
+  /* Infinite loop */
+  for(;;)
+  {
+    osDelay(1);
+  }
+  /* USER CODE END App_ECG_Thread */
+}
+
+/* USER CODE BEGIN Header_App_UI_Thread */
+/**
+* @brief Function implementing the Task_UI thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_App_UI_Thread */
+__weak void App_UI_Thread(void *argument)
+{
+  /* USER CODE BEGIN App_UI_Thread */
+  /* Infinite loop */
+  for(;;)
+  {
+    osDelay(1);
+  }
+  /* USER CODE END App_UI_Thread */
 }
 
 /* Private application code --------------------------------------------------*/

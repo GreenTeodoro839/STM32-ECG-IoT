@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 /**
- * @brief  初始化 LCD：延时库、屏幕复位序列、清屏为白底
+ * @brief  初始化 LCD：执行屏幕复位序列、清屏为白底
  * @note   不画坐标轴，坐标轴由 App_LCD_DrawAxes 完成
  */
 void App_LCD_Init(void);
@@ -19,9 +19,8 @@ void App_LCD_DrawAxes(void);
 /**
  * @brief  实时滚动显示：波形逐渐向左平移，最新采样固定在最右一列
  * @param  newest_idx  最新已写入的采样下标（来自 App_ADC_NewestIndex()）
- * @note   屏幕始终显示最近一整圈缓冲（2 s）；每积累若干个采样重画一帧，
- *         帧内逐列只重写范围有变化的像素（整块 SPI 连写），
- *         主循环里反复调用即可，攒不够一帧时立即返回
+ * @note   DMA 写满首圈（2 s）后，由 Task_UI 反复调用。
+ *         每积累若干个采样重画一帧，只重写范围有变化的像素列。
  */
 void App_LCD_PlotLive(uint16_t newest_idx);
 
