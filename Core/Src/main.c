@@ -33,6 +33,7 @@
 /* USER CODE BEGIN Includes */
 #include "app_cfg.h"
 #include "drv_sdram.h"
+#include "drv_wifi.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -106,9 +107,11 @@ int main(void)
   MX_TIM6_Init();
   MX_FMC_Init();
   MX_I2C2_Init();
+  MX_UART7_Init();
   /* USER CODE BEGIN 2 */
   (void)Drv_SDRAM_InitAndSelfTest();
   (void)App_Config_Init();
+  Drv_WiFi_Probe();
   /* USER CODE END 2 */
 
   /* Init scheduler */
