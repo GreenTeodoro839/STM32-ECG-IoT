@@ -122,6 +122,10 @@ typedef struct {
 
 ## 3. 本步验证与交付标准（Definition of Done）
 
+- [x] FreeRTOS 堆扩至 64 KB，心电采集与界面分别迁入 `Task_ECG` 和 `Task_UI`。已上板确认调度器正常启动。
+- [x] FMC SDRAM 已接入上电读写自检，定长环形队列已实现 `Push`、`Peek` 和 `Ack`。
+- [x] CubeMX 已核对引脚分配。`PC2` 保留给 `ADC1_IN12`，FMC 控制信号分别使用 `PH3`、`PH2`、`PC0`。
+- [x] `24LC02` 已接入 `I2C2`。`app_cfg` 实现双副本、CRC16、分页写入及读回校验，并根据开机计数生成 `boot_id`。
 - [ ] 重新生成/修改代码后 CMake 零警告编译通过，原 ST7789 波形与心率显示不退化、无 HardFault。
 - [ ] **SDRAM 边界测试**：上电向 `0xC0000000`、`0xC0800000`、`0xC1FFFFFC` 写入递增伪随机序列并读回校验 100% 一致；模拟压入 1000 个 `sdram_ecg_slot_t` 再逐个 `Peek` + `Ack`，游标回绕正确。
 - [ ] **ADC 无冲突确认**：开启 FMC SDRAM 后，`PC2` 心电采集波形与未开 SDRAM 前完全一致（证明 `PH3/PH2/PC0` 引脚避让生效）。

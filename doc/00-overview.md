@@ -14,8 +14,10 @@
 | **云端与 WebUI（`../Web/`）** | **已完成** | FastAPI + `:9000` 二进制 TCP 网关、账号 RBAC、多床位中央站、规则引擎、HTTP 通知、手机端视图 `/#/m/:id` 及 `mock_device.py` 集成测试全部就绪 |
 | **固件工程底座（`ECG-IoT/`）** | **已完成** | CMake + GCC 构建链；已启用 FreeRTOS（CMSIS-RTOS v2）并将 HAL 时基迁至 `TIM7`；`delay_init` 已兼容 RTOS |
 | **本地心电与显示** | **已完成基础版** | `TIM3` 触发 `ADC1_IN12 (PC2)` 1 kHz 循环 DMA 采样、增量式简化 Pan-Tompkins 心率计算、`ST7789` 240×240 滚动波形、`CH455` 矩阵键盘与数码管心率显示 |
+| **SDRAM 与 24LC02** | **基础实现已完成** | SDRAM 上电自检和环形发件箱、EEPROM 双副本配置和 `boot_id` 已实现。详细验收状态见 [Step 1](./step-01-rtos-and-sdram.md#3-本步验证与交付标准definition-of-done) |
+| **无线链路** | **已验证板端入网** | HC-25 已通过 `UART7` 入网并检查 DHCP。L610 已通过 `USART1` 验证 AT 收发和 4G 入网，通过电脑串口验证自建 TCP 握手与华为云 MQTT 上报 |
 | **L610 硬件链路摸底** | **已完成验证** | 2026-12-04 实测华为云版固件 `16000.1208.00.86.02.02` 下 `AT+HMCON` 与 `AT+MIPOPEN` 可双路并存，5 Hz 波形流连续发送零丢包 |
-| **待开发固件模块** | **本计划范围** | SDRAM 环形发件箱、24LC02 配置影子、`app_net` 双网容灾协议栈、50 Hz 陷波与 4:1 降采样、DAC 受控自测、华为云旁路 + GTTS 语音、四传感器临床融合、（可选）X-CUBE-AI |
+| **待开发固件模块** | **本计划范围** | `app_net` 双网容灾协议栈、50 Hz 陷波与 4:1 降采样、DAC 受控自测、华为云旁路 + GTTS 语音、四传感器临床融合、（可选）X-CUBE-AI |
 
 > **已明确的架构裁剪决策**：
 > - **去除外挂 SPI NOR Flash**：云端数据库作为唯一永久历史源（Single Source of Truth），板载 **32 MB SDRAM** 充当断网在途发件箱（Outbox，可缓存约 18 小时 250 Hz 波形），**24LC02 EEPROM** 存储掉电配置，自检波形表直接作为 `const` 数组存片内 Flash。

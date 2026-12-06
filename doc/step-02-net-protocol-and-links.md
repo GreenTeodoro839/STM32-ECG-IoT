@@ -52,11 +52,8 @@
   - 建连：`AT+MIPCALL=1` 获取 IP 后，执行 `AT+MIPOPEN=1,,"<server_ip>",9000,0`，等待 `+MIPOPEN: 1,1`。
   - 发送：将 `N` 字节二进制帧转为 `2N` 个大写十六进制字符，发送 `AT+MIPSEND=1,"<HEX>"` → 等待 `+MIPSEND: 1,0,<free>` → 发送 `AT+MIPPUSH=1` → 等待 `+MIPPUSH: 1,0`（或开启自动 push / 合并缓冲发送）。
   - 耗时基准：129 字节 `ECG_LIVE` 帧（`15B 头 + 114B 负载 + 2B CRC = 131B`，262 个 Hex 字符）一次 `MIPSEND + MIPPUSH` 约 `140 ms`，5 帧/s（200 ms 周期）刚好跑满且零丢包。
-- **攻克下行 TCP 接收问题（解决旧版 `PLAN.md` 遗留项）**：
-  - **原因定位**：2026-12-04 测试时模块上报 `+MIPREAD: 1,<未读字节数>`，执行 `AT+MIPREAD=1` 返回 `ERROR`，是因为广和通 L610 缓存读指令语法要求**两个参数**（Socket ID 与读取字节数），且默认未切直推格式。
-  - **上板前用串口助手 5 分钟二选一拍板**：
-    1. **首选（URC 直推模式，开销最低）**：在 `AT+MIPOPEN` 之前执行 `AT+GTSET="IPRFMT",2`（或 `0`/`1`，视 `16000.1208.00.86.02.02` 固件子版本而定），使模块收到下行字节时直接主动吐出 `+MIPRTCP: 1,<left>,<data>`，由 `drv_at_uart` 截获喂入 `NetProto_Feed()`；
-    2. **备选（主动拉取模式，100% 兼容 `+MIPREAD`）**：收到 `+MIPREAD: 1,<avail>` URC 后，在 `Task_L610` 主循环空闲间隙发送双参数指令 **`AT+MIPREAD=1,<min(avail, 256)>`** 读取下行内容并喂入 `NetProto_Feed()`。
+- **下行 TCP 接收**：电脑串口实测当前模组配置直接返回 `+MIPRTCP: 1,0,<HEX>`，本次测试沿用现有 `IPRFMT` 设置。`MIPOPEN` 在 `OK` 之后用 `+MIPOPEN: 1,1` 确认建连，下行数据也可能紧跟在 `MIPPUSH` 的 `OK` 后到达。STM32 端需用持续接收的 DMA 和 URC 分流接住下行字节，解码后交给 `NetProto_Feed()`。
+- **缓存模式备选**：收到 `+MIPREAD: 1,<avail>` 时，可在 `Task_L610` 的空闲间隙使用双参数 `AT+MIPREAD=1,<min(avail, 256)>` 读取下行数据。
 
 ---
 
@@ -85,6 +82,10 @@
 
 ## 5. 本步验证与交付标准（Definition of Done）
 
+- [x] 板载 HC-25 已通过 `UART7` 进入本地命令模式，完成 WiFi 入网并检查 DHCP 地址。
+- [x] L610 AT 驱动已通过 STM32 `USART1` 实测。FreeRTOS 测试任务读取模组版本、SIM、信号和注册状态，并验证 PDP 激活、获取 IP 和释放。
+- [x] L610 经电脑串口完成自建 TCP 网关 `HELLO` 握手，从 `+MIPRTCP` 解出 `HELLO_ACK` 和 `CMD(set_cfg)`，两帧 CRC 校验通过。同一模组的华为云 MQTT 连接与 90 bpm 模拟心率上报也通过了电脑串口验证。
+- [ ] STM32 端接入持续接收、URC 分流与 TCP 收发，通过 L610 完成网关握手和探活。
 - [ ] 启动本地或服务器 `Web/server` 与 `Web/dashboard`，STM32 发送模拟正弦/锯齿 `ECG_LIVE` 帧，Web 大屏成功上线显示 `ecg-01` 实时波形，CRC 错误计数为 `0`。
 - [ ] **下行控制联调**：在 Web 大屏修改心率报警阈值、点击静音或切换网络策略，STM32 收到 `CMD (0x83)`、写入 `24LC02` 并回传 `CMD_ACK (0x03)`，网页端配置影子状态变为“已同步”。
 - [ ] **拔热点容灾测试**：关闭手机/路由器 WiFi 热点 → 3 秒内自动切至 L610 4G，Web 顶栏链路徽章由 `WiFi` 变为 `4G`，事件列表出现 `net_switch` 记录；重开热点稳定 10 秒后平滑切回 `WiFi`。
