@@ -82,6 +82,12 @@
 
 ## 5. 本步验证与交付标准（Definition of Done）
 
+### L610 握手与探活联调
+
+连接配置从板载 24LC02 加载。`0x00–0xBF` 存自建网关、HC-25 WiFi 和 IoTDA 的连接参数及 CRC，`0xC0–0xFF` 存两份运行参数及启动计数。WiFi 和自建网关在启动时读取连接配置，IoTDA 参数供 Step 4 使用。
+
+调试时可查看 `s_net.state` 是否进入 `NET_ONLINE`，以及 `s_net.rtt_ms` 是否随匹配的 PONG 更新。L610 当前通过 USART1 中断持续接收 `+MIPRTCP: 1,0,<HEX>`。
+
 - [x] 板载 HC-25 已通过 `UART7` 进入本地命令模式，完成 WiFi 入网并检查 DHCP 地址。
 - [x] L610 AT 驱动已通过 STM32 `USART1` 实测。FreeRTOS 测试任务读取模组版本、SIM、信号和注册状态，并验证 PDP 激活、获取 IP 和释放。
 - [x] L610 经电脑串口完成自建 TCP 网关 `HELLO` 握手，从 `+MIPRTCP` 解出 `HELLO_ACK` 和 `CMD(set_cfg)`，两帧 CRC 校验通过。同一模组的华为云 MQTT 连接与 90 bpm 模拟心率上报也通过了电脑串口验证。

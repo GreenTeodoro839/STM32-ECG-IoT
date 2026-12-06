@@ -1,6 +1,8 @@
 #ifndef DRV_L610_H
 #define DRV_L610_H
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define DRV_L610_COMMAND_CAPACITY 256U
@@ -31,5 +33,11 @@ typedef struct {
  * timeout, allow any pending result to arrive before sending another command. */
 Drv_L610_AtStatus Drv_L610_Exchange(const char *command, const char *success_line,
                                   Drv_L610_Reply *reply, uint32_t timeout_ms);
+
+/* Continuous UART mode, used by the TCP driver. The USART1 owner also polls
+ * the stream and keeps a TX buffer valid until the modem replies. */
+bool Drv_L610_StreamStart(void);
+int Drv_L610_StreamRead(uint8_t *out, size_t capacity);
+bool Drv_L610_StreamWrite(const uint8_t *bytes, uint16_t length);
 
 #endif

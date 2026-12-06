@@ -1,13 +1,10 @@
 #include "app_wifi.h"
+#include "app_provision.h"
 #include "drv_wifi.h"
 #include "stm32f4xx_hal.h"
 
 #define WIFI_DHCP_WAIT_MS 3000U
 #define WIFI_STATUS_POLL_MS 200U
-
-#ifdef APP_WIFI_PROVISION_HEADER
-#include APP_WIFI_PROVISION_HEADER
-#endif
 
 /* Debugger snapshot of the startup checks, without a raw station response. */
 static struct {
@@ -25,17 +22,18 @@ void App_WiFi_Init(void)
     return;
   }
 
-#ifdef APP_WIFI_PROVISION_HEADER
-  bool restart_required;
-  s_wifi_station.provision = Drv_WiFi_ConfigureStation(APP_WIFI_SSID, APP_WIFI_PASSPHRASE,
-                                                      &restart_required);
-  if (s_wifi_station.provision == DRV_WIFI_AT_REPLY && restart_required) {
-    s_wifi_station.control = Drv_WiFi_Probe();
-    if (s_wifi_station.control != DRV_WIFI_AT_REPLY) {
-      return;
+  const App_Provision *provision = App_Provision_Get();
+  if (provision != NULL && provision->wifi_ssid[0]) {
+    bool restart_required;
+    s_wifi_station.provision = Drv_WiFi_ConfigureStation(provision->wifi_ssid,
+                                                        provision->wifi_passphrase, &restart_required);
+    if (s_wifi_station.provision == DRV_WIFI_AT_REPLY && restart_required) {
+      s_wifi_station.control = Drv_WiFi_Probe();
+      if (s_wifi_station.control != DRV_WIFI_AT_REPLY) {
+        return;
+      }
     }
   }
-#endif
 
   const uint32_t address_start = HAL_GetTick();
   for (;;) {

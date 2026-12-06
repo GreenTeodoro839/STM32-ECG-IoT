@@ -68,6 +68,13 @@ const osThreadAttr_t Task_UI_attributes = {
   .stack_size = 768 * 4,
   .priority = (osPriority_t) osPriorityBelowNormal,
 };
+/* Definitions for Task_net */
+osThreadId_t Task_netHandle;
+const osThreadAttr_t Task_net_attributes = {
+  .name = "Task_net",
+  .stack_size = 1024 * 4,
+  .priority = (osPriority_t) osPriorityAboveNormal,
+};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -77,6 +84,7 @@ const osThreadAttr_t Task_UI_attributes = {
 void App_Main_Thread(void *argument);
 void App_ECG_Thread(void *argument);
 void App_UI_Thread(void *argument);
+void App_Net_Thread(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -151,6 +159,9 @@ void MX_FREERTOS_Init(void) {
   /* creation of Task_UI */
   Task_UIHandle = osThreadNew(App_UI_Thread, NULL, &Task_UI_attributes);
 
+  /* creation of Task_net */
+  Task_netHandle = osThreadNew(App_Net_Thread, NULL, &Task_net_attributes);
+
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
   /* USER CODE END RTOS_THREADS */
@@ -213,6 +224,24 @@ __weak void App_UI_Thread(void *argument)
     osDelay(1);
   }
   /* USER CODE END App_UI_Thread */
+}
+
+/* USER CODE BEGIN Header_App_Net_Thread */
+/**
+* @brief Function implementing the Task_net thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_App_Net_Thread */
+__weak void App_Net_Thread(void *argument)
+{
+  /* USER CODE BEGIN App_Net_Thread */
+  /* Infinite loop */
+  for(;;)
+  {
+    osDelay(1);
+  }
+  /* USER CODE END App_Net_Thread */
 }
 
 /* Private application code --------------------------------------------------*/

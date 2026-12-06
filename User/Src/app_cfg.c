@@ -1,44 +1,65 @@
 #include "app_cfg.h"
-#include "cmsis_os2.h"
+#include "app_provision.h"
+#include "drv_eeprom.h"
 #include "i2c.h"
 
 #include <math.h>
-#include <stddef.h>
 #include <string.h>
 
-#ifndef APP_CFG_DEFAULT_DEVICE_TOKEN
-#define APP_CFG_DEFAULT_DEVICE_TOKEN ""
-#endif
-
-#define CFG_MAGIC 0x45434731UL
-#define CFG_CRC_OFFSET offsetof(app_config_t, crc16)
-#define CFG_RECORD_BYTES (CFG_CRC_OFFSET + sizeof(uint16_t))
-#define CFG_GENERATION_MASK 0xFFFFFFU
-#define EEPROM_SECOND_COPY 0x60U
-#define EEPROM_ADDRESS (0x50U << 1U)
-#define EEPROM_PAGE_BYTES 8U
-#define EEPROM_TIMEOUT_MS 30U
-#define EEPROM_WRITE_CYCLE_MS 5U
+#define CFG_MAGIC 0x3243U
+#define EEPROM_FIRST_COPY APP_PROVISION_RECORD_SIZE
+#define EEPROM_SECOND_COPY (EEPROM_FIRST_COPY + sizeof(ConfigRecord))
 #define I2C2_SCL GPIO_PIN_4
 #define I2C2_SDA GPIO_PIN_5
 
-_Static_assert(CFG_CRC_OFFSET == 84U, "Unexpected EEPROM record layout");
-_Static_assert(CFG_RECORD_BYTES <= EEPROM_SECOND_COPY &&
-               EEPROM_SECOND_COPY + CFG_RECORD_BYTES <= 256U &&
-               EEPROM_SECOND_COPY % EEPROM_PAGE_BYTES == 0U,
-               "Invalid EEPROM copy layout");
+typedef struct {
+  uint32_t cfg_ver;
+  uint32_t boot_counter;
+  float temp_high;
+  float temp_low;
+  float humi_high;
+  uint16_t magic;
+  uint16_t generation;
+  uint8_t thr_low;
+  uint8_t thr_high;
+  uint8_t notch_50hz;
+  uint8_t fall_sens;
+  uint8_t net_policy;
+  uint8_t reserved;
+  uint16_t crc;
+} ConfigRecord;
+
+typedef struct {
+  uint32_t magic;
+  uint32_t cfg_ver;
+  uint32_t boot_counter;
+  uint8_t thr_low;
+  uint8_t thr_high;
+  uint8_t notch_50hz;
+  uint8_t fall_sens;
+  uint8_t net_policy;
+  uint8_t generation[3];
+  float temp_high;
+  float temp_low;
+  float humi_high;
+  char identity[52];
+  uint16_t crc;
+} LegacyRecord;
+
+_Static_assert(sizeof(ConfigRecord) == 32U && offsetof(ConfigRecord, crc) == 30U &&
+               EEPROM_FIRST_COPY % DRV_EEPROM_PAGE_SIZE == 0U &&
+               EEPROM_SECOND_COPY + sizeof(ConfigRecord) == DRV_EEPROM_CAPACITY,
+               "Invalid EEPROM configuration layout");
+_Static_assert(offsetof(LegacyRecord, crc) == 84U, "Invalid legacy configuration layout");
 
 static const app_config_t s_defaults = {
-  .magic = CFG_MAGIC,
   .thr_low = 50U,
   .thr_high = 120U,
   .notch_50hz = 1U,
   .fall_sens = 1U,
   .temp_high = 32.0f,
   .temp_low = 14.0f,
-  .humi_high = 80.0f,
-  .device_id = "ecg-01",
-  .device_token = APP_CFG_DEFAULT_DEVICE_TOKEN
+  .humi_high = 80.0f
 };
 static app_config_t s_config;
 static char s_boot_id[] = "boot-00000000";
@@ -83,109 +104,97 @@ void App_Config_RecoverI2C2(void)
   HAL_Delay(1U);
 }
 
-static uint16_t ConfigCrc(const app_config_t *config)
-{
-  const uint8_t *bytes = (const uint8_t *)config;
-  uint16_t crc = 0xFFFFU;
-  for (size_t index = 0; index < CFG_CRC_OFFSET; index++) {
-    crc ^= (uint16_t)bytes[index] << 8U;
-    for (uint32_t bit = 0; bit < 8U; bit++) {
-      uint16_t polynomial = (crc & 0x8000U) != 0U ? 0x1021U : 0U;
-      crc = (uint16_t)((crc << 1U) ^ polynomial);
-    }
-  }
-  return crc;
-}
-
 static bool ValidFields(const app_config_t *config)
 {
   return config->thr_low > 0U && config->thr_high > config->thr_low &&
          config->notch_50hz <= 1U && config->fall_sens <= 2U && config->net_policy <= 2U &&
          isfinite(config->temp_low) && isfinite(config->temp_high) &&
          config->temp_high > config->temp_low &&
-         config->humi_high >= 0.0f && config->humi_high <= 100.0f && config->device_id[0] != '\0';
+         config->humi_high >= 0.0f && config->humi_high <= 100.0f;
 }
 
-static uint32_t Generation(const app_config_t *config)
+#define CONFIG_VALUES(record)   { .cfg_ver = (record).cfg_ver, .boot_counter = (record).boot_counter,     .temp_high = (record).temp_high, .temp_low = (record).temp_low,     .humi_high = (record).humi_high, .thr_low = (record).thr_low,     .thr_high = (record).thr_high, .notch_50hz = (record).notch_50hz,     .fall_sens = (record).fall_sens, .net_policy = (record).net_policy }
+
+static bool ReadConfig(uint16_t address, app_config_t *config, uint16_t *generation, bool *valid)
 {
-  return config->reserved[0] | ((uint32_t)config->reserved[1] << 8U) |
-         ((uint32_t)config->reserved[2] << 16U);
+  *valid = false;
+  ConfigRecord record;
+  if (!Drv_Eeprom_Read(address, &record, sizeof(record))) {
+    return false;
+  }
+  if (record.magic == CFG_MAGIC && record.crc == Drv_Eeprom_Crc(&record, offsetof(ConfigRecord, crc))) {
+    const app_config_t values = CONFIG_VALUES(record);
+    *config = values;
+    *generation = record.generation;
+    *valid = ValidFields(config);
+  }
+  return true;
 }
 
-static bool IsNewer(const app_config_t *first, const app_config_t *second)
+static bool LoadLegacy(app_config_t *config)
 {
-  uint32_t distance = (Generation(first) - Generation(second)) & CFG_GENERATION_MASK;
-  return distance != 0U && distance <= CFG_GENERATION_MASK / 2U;
+  bool all_read = true;
+  bool found = false;
+  uint32_t newest = 0U;
+  for (uint16_t address = 0U; address <= 0x60U; address += 0x60U) {
+    LegacyRecord record;
+    if (!Drv_Eeprom_Read(address, &record, offsetof(LegacyRecord, crc) + sizeof(record.crc))) {
+      all_read = false;
+      continue;
+    }
+    const app_config_t values = CONFIG_VALUES(record);
+    if (record.magic != 0x45434731UL ||
+        record.crc != Drv_Eeprom_Crc(&record, offsetof(LegacyRecord, crc)) || !ValidFields(&values)) {
+      continue;
+    }
+    const uint32_t generation = record.generation[0] | ((uint32_t)record.generation[1] << 8U) |
+                                ((uint32_t)record.generation[2] << 16U);
+    const uint32_t distance = (generation - newest) & 0xFFFFFFU;
+    if (!found || (distance != 0U && distance < 0x800000U)) {
+      *config = values;
+      newest = generation;
+      found = true;
+    }
+  }
+  return all_read;
 }
 
-static bool ReadCopy(uint16_t address, app_config_t *config)
+static bool LoadLatest(app_config_t *latest, uint16_t *next_address, uint16_t *generation)
 {
-  return HAL_I2C_Mem_Read(&hi2c2, EEPROM_ADDRESS, address, I2C_MEMADD_SIZE_8BIT,
-                          (uint8_t *)config, CFG_RECORD_BYTES, EEPROM_TIMEOUT_MS) == HAL_OK;
-}
+  app_config_t first, second;
+  uint16_t first_generation = 0U, second_generation = 0U;
+  bool first_valid, second_valid;
+  const bool first_read = ReadConfig(EEPROM_FIRST_COPY, &first, &first_generation, &first_valid);
+  const bool second_read = ReadConfig(EEPROM_SECOND_COPY, &second, &second_generation, &second_valid);
+  const uint16_t distance = (uint16_t)(second_generation - first_generation);
 
-static bool ValidCopy(const app_config_t *config)
-{
-  return config->magic == CFG_MAGIC && config->crc16 == ConfigCrc(config) && ValidFields(config);
-}
-
-static bool LoadLatest(app_config_t *latest, uint16_t *next_address)
-{
-  app_config_t first = {0};
-  app_config_t second = {0};
-  bool read_first = ReadCopy(0U, &first);
-  bool read_second = ReadCopy(EEPROM_SECOND_COPY, &second);
-  bool valid_first = read_first && ValidCopy(&first);
-  bool valid_second = read_second && ValidCopy(&second);
-
-  *next_address = 0U;
   *latest = s_defaults;
-  if (valid_first && (!valid_second || !IsNewer(&second, &first))) {
+  *next_address = EEPROM_FIRST_COPY;
+  *generation = 0U;
+  if (first_valid && (!second_valid || distance == 0U || distance >= 0x8000U)) {
     *latest = first;
     *next_address = EEPROM_SECOND_COPY;
-  } else if (valid_second) {
+    *generation = first_generation;
+  } else if (second_valid) {
     *latest = second;
-  }
-
-  /* A failed read does not establish that a page is safe to overwrite. */
-  return read_first && read_second;
-}
-
-static void WaitForPageWrite(void)
-{
-  if (osKernelGetState() == osKernelRunning) {
-    uint32_t ticks = (osKernelGetTickFreq() * EEPROM_WRITE_CYCLE_MS + 999U) / 1000U;
-    osDelay(ticks + 1U);
+    *generation = second_generation;
   } else {
-    HAL_Delay(EEPROM_WRITE_CYCLE_MS);
+    return first_read && second_read && LoadLegacy(latest);
   }
+  return first_read && second_read;
 }
 
-static bool StoreCopy(uint16_t address, uint32_t generation, app_config_t *config)
+static bool StoreCopy(uint16_t address, uint16_t generation, const app_config_t *config)
 {
-  config->magic = CFG_MAGIC;
-  config->reserved[0] = (uint8_t)generation;
-  config->reserved[1] = (uint8_t)(generation >> 8U);
-  config->reserved[2] = (uint8_t)(generation >> 16U);
-  config->crc16 = ConfigCrc(config);
-  uint8_t *bytes = (uint8_t *)config;
+  ConfigRecord record = CONFIG_VALUES(*config);
+  record.magic = CFG_MAGIC;
+  record.generation = generation;
+  record.crc = Drv_Eeprom_Crc(&record, offsetof(ConfigRecord, crc));
 
-  /* Both copy addresses are page-aligned. Write the page with the CRC last. */
-  for (uint16_t offset = 0U; offset < CFG_RECORD_BYTES; offset += EEPROM_PAGE_BYTES) {
-    uint16_t size = CFG_RECORD_BYTES - offset;
-    if (size > EEPROM_PAGE_BYTES) {
-      size = EEPROM_PAGE_BYTES;
-    }
-    if (HAL_I2C_Mem_Write(&hi2c2, EEPROM_ADDRESS, address + offset, I2C_MEMADD_SIZE_8BIT,
-                          bytes + offset, size, EEPROM_TIMEOUT_MS) != HAL_OK) {
-      return false;
-    }
-    WaitForPageWrite();
-  }
-
-  app_config_t readback;
-  return ReadCopy(address, &readback) &&
-         memcmp(config, &readback, CFG_RECORD_BYTES) == 0;
+  ConfigRecord readback;
+  return Drv_Eeprom_Write(address, &record, sizeof(record)) &&
+         Drv_Eeprom_Read(address, &readback, sizeof(readback)) &&
+         memcmp(&record, &readback, sizeof(record)) == 0;
 }
 
 static void MakeBootId(uint32_t counter)
@@ -205,12 +214,13 @@ static void MakeBootId(uint32_t counter)
 
 bool App_Config_Init(void)
 {
-  uint16_t next_address;
-  bool can_write = LoadLatest(&s_config, &next_address);
+  uint16_t next_address, generation;
+  const bool can_write = LoadLatest(&s_config, &next_address, &generation);
   s_config.boot_counter++;
-  s_config.crc16 = ConfigCrc(&s_config);
   MakeBootId(s_config.boot_counter);
-  return can_write && StoreCopy(next_address, Generation(&s_config) + 1U, &s_config);
+  const bool saved = can_write && StoreCopy(next_address, generation + 1U, &s_config);
+  (void)App_Provision_Init();
+  return saved;
 }
 
 void App_Config_GetSnapshot(app_config_t *out)
@@ -233,8 +243,8 @@ bool App_Config_Save(const app_config_t *config)
   }
 
   app_config_t latest;
-  uint16_t next_address;
-  if (!LoadLatest(&latest, &next_address)) {
+  uint16_t next_address, generation;
+  if (!LoadLatest(&latest, &next_address, &generation)) {
     return false;
   }
 
@@ -244,7 +254,7 @@ bool App_Config_Save(const app_config_t *config)
   if (latest.boot_counter > updated.boot_counter) {
     updated.boot_counter = latest.boot_counter + 1U;
   }
-  if (!StoreCopy(next_address, Generation(&latest) + 1U, &updated)) {
+  if (!StoreCopy(next_address, generation + 1U, &updated)) {
     return false;
   }
 

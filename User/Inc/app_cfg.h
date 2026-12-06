@@ -5,21 +5,16 @@
 #include <stdint.h>
 
 typedef struct {
-  uint32_t magic;
   uint32_t cfg_ver;
   uint32_t boot_counter;
+  float temp_high;
+  float temp_low;
+  float humi_high;
   uint8_t thr_low;
   uint8_t thr_high;
   uint8_t notch_50hz;
   uint8_t fall_sens;    /* 0 = low, 1 = medium, 2 = high */
   uint8_t net_policy;   /* 0 = auto, 1 = WiFi only, 2 = 4G only */
-  uint8_t reserved[3];  /* EEPROM copy generation, maintained by this module. */
-  float temp_high;
-  float temp_low;
-  float humi_high;
-  char device_id[16];
-  char device_token[36]; /* Fixed-width fields may use all bytes without a NUL. */
-  uint16_t crc16;
 } app_config_t;
 
 /* Release a slave holding SDA low before CubeMX configures I2C2. */

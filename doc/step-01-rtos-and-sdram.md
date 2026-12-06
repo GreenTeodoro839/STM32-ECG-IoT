@@ -89,32 +89,15 @@ typedef struct {
 
 ### 2.2 `app_cfg.h/.c`：24LC02 配置影子与 `boot_id` 生成
 
-#### （1）完全对齐 `PROTOCOL.md` 第 4.6 节 `set_cfg` 的配置结构体
-`24LC02` 总容量 256 Bytes（I2C 7 位地址 `0x50`，写地址 `0xA0` / 读地址 `0xA1`，**页写上限 8 Bytes**，每次页写后 `vTaskDelay(6)` 等待内部擦写完成）：
+24LC02 共 256 字节，I2C 7 位地址为 `0x50`，每页 8 字节。`drv_eeprom` 按页边界拆分写入，并等待每页完成内部写入周期。
 
-```c
-#pragma pack(push, 1)
-typedef struct {
-    uint32_t magic;           // 固定 0x45434731 ("ECG1")
-    uint32_t cfg_ver;         // 配置版本号，默认 0（首次连云后自动拉取最新）
-    uint32_t boot_counter;    // 累计上电次数（辅助生成唯一 boot_id）
-    uint8_t  thr_low;         // 心动过缓阈值，默认 50 bpm
-    uint8_t  thr_high;        // 心动过速阈值，默认 120 bpm
-    uint8_t  notch_50hz;      // 端侧 50 Hz 陷波开关，默认 1 (开启)
-    uint8_t  fall_sens;       // 跌倒灵敏度：0=low, 1=medium(默认), 2=high
-    uint8_t  net_policy;      // 双网策略：0=auto(默认), 1=wifi_only, 2=4g_only
-    uint8_t  reserved[3];
-    float    temp_high;       // 高温告警阈值，默认 32.0 ℃
-    float    temp_low;        // 低温告警阈值，默认 14.0 ℃
-    float    humi_high;       // 高湿告警阈值，默认 80.0 %
-    char     device_id[16];   // 默认 "ecg-01"
-    char     device_token[36];// 设备鉴权密钥（编译期默认值，支持持久化覆盖）
-    uint16_t crc16;           // CRC-16/CCITT-FALSE（校验前面所有字节）
-} app_config_t;               // 总长约 88 Bytes，远小于 24LC02 的 256 Bytes
-#pragma pack(pop)
-```
+| EEPROM 地址 | 内容 |
+|---|---|
+| `0x00–0xBF` | 自建网关、WiFi 和华为云 IoTDA 的连接参数及 CRC |
+| `0xC0–0xDF` | 运行参数副本 A |
+| `0xE0–0xFF` | 运行参数副本 B |
 
-- **双区或带 CRC 兜底**：开机读取 `0x00` 起始的 `sizeof(app_config_t)` 字节，校验 `magic` 与 `crc16`；若为空片或校验失败，加载编译期默认值并写回初始化。
+- **运行参数**包含 `cfg_ver`、`boot_counter`、心率阈值、陷波开关、跌倒灵敏度、网络策略和环境告警阈值。开机从校验通过的副本中选最近一份，更新时写入另一份并读回检查。首次升级会从旧格式迁移运行参数，写入新位置后再配置连接参数。
 - **开机自增 `boot_counter` 并构造 `boot_id`**：读取 STM32 96-bit 唯一芯片 ID（`UID_BASE = 0x1FFF7A10`）与 `boot_counter` 做哈希，格式化为 `"boot-%08lx"` 常驻内存。只要 MCU 未复位，WiFi 与 4G 无论如何切换都携带同一 `boot_id`，触发云端网关的**热切换无感接管**。
 - **线程安全访问**：内存中维护一份全局只读快照（用轻量临界区或 Mutex 保护读取）；当收到云端 `CMD(set_cfg)` 时，向 `Task_Sensor`（`I2C2` 看门人）投递异步写盘请求，写盘并读回校验通过后再回复 `CMD_ACK(saved_eeprom=true)`。
 

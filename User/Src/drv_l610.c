@@ -5,13 +5,80 @@
 #include <stdbool.h>
 #include <string.h>
 
+#define RX_RING_SIZE 2048U
+#define RX_RING_MASK (RX_RING_SIZE - 1U)
+
 static volatile bool s_rx_error;
+static volatile bool s_stream_active;
+static volatile uint32_t s_rx_head;
+static volatile uint32_t s_rx_tail;
+static uint8_t s_rx_byte;
+static uint8_t s_rx_ring[RX_RING_SIZE];
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *uart)
 {
   if (uart == &huart1) {
     s_rx_error = true;
   }
+}
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *uart)
+{
+  if (uart != &huart1 || !s_stream_active) {
+    return;
+  }
+  const uint32_t head = s_rx_head;
+  if (head - s_rx_tail < RX_RING_SIZE) {
+    s_rx_ring[head & RX_RING_MASK] = s_rx_byte;
+    __DMB();
+    s_rx_head = head + 1U;
+  } else {
+    s_rx_error = true;
+  }
+  if (HAL_UART_Receive_IT(uart, &s_rx_byte, 1U) != HAL_OK) {
+    s_rx_error = true;
+  }
+}
+
+bool Drv_L610_StreamStart(void)
+{
+  s_stream_active = false;
+  if (HAL_UART_AbortReceive(&huart1) != HAL_OK) {
+    return false;
+  }
+  __HAL_UART_CLEAR_OREFLAG(&huart1);
+  s_rx_error = false;
+  s_rx_head = 0U;
+  s_rx_tail = 0U;
+  s_stream_active = true;
+  if (HAL_UART_Receive_IT(&huart1, &s_rx_byte, 1U) != HAL_OK) {
+    s_stream_active = false;
+    return false;
+  }
+  return true;
+}
+
+int Drv_L610_StreamRead(uint8_t *out, size_t capacity)
+{
+  if (!s_stream_active || s_rx_error) {
+    return -1;
+  }
+  uint32_t tail = s_rx_tail;
+  const uint32_t head = s_rx_head;
+  __DMB();
+  size_t count = 0U;
+  while (tail != head && count < capacity) {
+    out[count++] = s_rx_ring[tail++ & RX_RING_MASK];
+  }
+  __DMB();
+  s_rx_tail = tail;
+  return (int)count;
+}
+
+bool Drv_L610_StreamWrite(const uint8_t *bytes, uint16_t length)
+{
+  return s_stream_active && !s_rx_error &&
+         HAL_UART_Transmit_IT(&huart1, bytes, length) == HAL_OK;
 }
 
 static bool TerminalResult(const char *line, size_t length, const char *success_line,
@@ -66,7 +133,7 @@ Drv_L610_AtStatus Drv_L610_Exchange(const char *command, const char *success_lin
       success_line[success_length] != '\0') {
     return DRV_L610_AT_INVALID_ARGUMENT;
   }
-  if (huart1.RxState != HAL_UART_STATE_READY) {
+  if (s_stream_active || huart1.RxState != HAL_UART_STATE_READY) {
     return DRV_L610_AT_UART_ERROR;
   }
   uint8_t tx[DRV_L610_COMMAND_CAPACITY + 1U];
