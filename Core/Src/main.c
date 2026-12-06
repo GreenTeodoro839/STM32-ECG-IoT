@@ -32,8 +32,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "app_cfg.h"
+#include "app_wifi.h"
 #include "drv_sdram.h"
-#include "drv_wifi.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -111,7 +111,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   (void)Drv_SDRAM_InitAndSelfTest();
   (void)App_Config_Init();
-  Drv_WiFi_Probe();
+  App_WiFi_Init();
   /* USER CODE END 2 */
 
   /* Init scheduler */

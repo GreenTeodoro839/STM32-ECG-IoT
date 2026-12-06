@@ -68,6 +68,18 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined symbols
 )
 
+# Optional provisioning image. Supply a local, untracked header that defines
+# APP_WIFI_SSID and APP_WIFI_PASSPHRASE, then rebuild without it after provisioning.
+set(ECG_WIFI_PROVISION_HEADER "" CACHE FILEPATH "Local HC-25 provisioning header")
+if(ECG_WIFI_PROVISION_HEADER)
+    get_filename_component(wifi_provision_header "${ECG_WIFI_PROVISION_HEADER}" ABSOLUTE)
+    if(NOT EXISTS "${wifi_provision_header}")
+        message(FATAL_ERROR "ECG_WIFI_PROVISION_HEADER does not point to a file")
+    endif()
+    set_property(SOURCE User/Src/app_wifi.c APPEND PROPERTY COMPILE_DEFINITIONS
+        "APP_WIFI_PROVISION_HEADER=\"${wifi_provision_header}\"")
+endif()
+
 # Remove wrong libob.a library dependency when using cpp files
 list(REMOVE_ITEM CMAKE_C_IMPLICIT_LINK_LIBRARIES ob)
 
